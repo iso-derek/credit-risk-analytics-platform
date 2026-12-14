@@ -1,4 +1,4 @@
-import { NavLink, Outlet, Route, Routes } from "react-router-dom";
+import { NavLink, Outlet, Route, Routes, useMatch } from "react-router-dom";
 import { Activity, Gauge, LayoutDashboard, Scale, SlidersHorizontal, Users } from "lucide-react";
 import { useDataset } from "./context";
 import { Segmented, Skeleton, ErrorState } from "./components/ui";
@@ -19,6 +19,7 @@ const LINKS = [
 
 function Shell() {
   const { dataset, setDataset, meta, metaError } = useDataset();
+  const scenarioPage = useMatch("/scenarios");
   return (
     <div className="shell">
       <nav className="nav" aria-label="Main">
@@ -56,7 +57,7 @@ function Shell() {
           />
         </div>
         <main className="page">
-          {metaError ? <ErrorState message={metaError} /> : meta ? <Outlet /> : <Skeleton height={320} />}
+          {scenarioPage || (!metaError && meta) ? <Outlet /> : metaError ? <ErrorState message={metaError} /> : <Skeleton height={320} />}
         </main>
       </div>
       <nav className="mobile-tabs" aria-label="Main">
