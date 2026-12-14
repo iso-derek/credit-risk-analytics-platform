@@ -87,4 +87,23 @@ class AppTests(unittest.TestCase):
         app.slider(key='scenario_odds').set_value(2.).run(timeout=60)
         self.assertFalse(app.exception)
 
+    def test_housing_stress_updates_payment_and_ltv(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run(timeout=60)
+        self.assertFalse(app.exception)
+        metrics = {metric.label: metric.value for metric in app.metric}
+        self.assertEqual(metrics["Monthly principal & interest after reset"], "$2,160.66")
+        self.assertEqual(metrics["Loan-to-value after price decline"], "106.7%")
+        self.assertTrue(any("exceeds the stressed home value" in warning.value for warning in app.warning))
+
+        app.number_input(key="housing_reset_rate_pct").set_value(4.0)
+        app.number_input(key="housing_price_decline_pct").set_value(20.0)
+        app.run(timeout=60)
+        self.assertFalse(app.exception)
+        metrics = {metric.label: metric.value for metric in app.metric}
+        self.assertEqual(metrics["Monthly principal & interest after reset"], "$1,689.08")
+        self.assertEqual(metrics["Loan-to-value after price decline"], "100.0%")
+        self.assertFalse(any("exceeds the stressed home value" in warning.value for warning in app.warning))
+
 if __name__=='__main__': unittest.main()

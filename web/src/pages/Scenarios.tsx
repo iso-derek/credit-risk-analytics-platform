@@ -5,6 +5,7 @@ import { apiUrl, useApi, type Band } from "../api";
 import { useDataset } from "../context";
 import { integer, money, percent } from "../format";
 import { Card, ErrorState, PageHead, Segmented, Skeleton, Slider, Stat } from "../components/ui";
+import HousingStress from "../components/HousingStress";
 
 interface ScenarioData {
   baseline: { expected_loss: number; mean_pd: number; exposure: number };
@@ -22,6 +23,22 @@ const PRESETS: { key: string; label: string; settings: Settings }[] = [
 ];
 
 export default function Scenarios() {
+  const { meta, metaError } = useDataset();
+  return (
+    <>
+      <PageHead title="What-if scenarios" />
+      <div className="stack">
+        <HousingStress />
+        <section className="stack" aria-label="Portfolio loss scenarios">
+          <h2>Portfolio loss scenarios</h2>
+          {metaError ? <ErrorState message={metaError} /> : meta ? <PortfolioScenarios /> : <Skeleton height={320} />}
+        </section>
+      </div>
+    </>
+  );
+}
+
+function PortfolioScenarios() {
   const { dataset } = useDataset();
   const [settings, setSettings] = useState<Settings>(PRESETS[0].settings);
   const [debounced, setDebounced] = useState(settings);
@@ -35,9 +52,6 @@ export default function Scenarios() {
 
   return (
     <>
-      <PageHead title="What-if scenarios">
-        Stress the portfolio: make defaults more likely, recover less from each one, or lend more. Results update as you move the sliders.
-      </PageHead>
       <div className="grid cols-3">
         <Card title="Assumptions" action={null}>
           <div className="stack">

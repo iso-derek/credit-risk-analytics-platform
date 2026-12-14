@@ -59,6 +59,33 @@ class ApiTests(unittest.TestCase):
         self.assertGreater(stressed["change"], 0)
         self.assertEqual(self.client.get("/api/scenario?odds=0").status_code, 422)
 
+    def test_housing_stress_rate_reset_and_negative_equity(self):
+        result = self.get("/api/housing-stress")
+        self.assertAlmostEqual(result["before"]["monthly_payment"], 1689.08, places=2)
+        self.assertAlmostEqual(result["after"]["monthly_payment"], 2160.66, places=2)
+        self.assertEqual(result["change"]["monthly_payment"], 471.58)
+        self.assertAlmostEqual(result["before"]["ltv"], 0.80)
+        self.assertAlmostEqual(result["after"]["ltv"], 320_000 / 300_000)
+        self.assertEqual(result["after"]["home_value"], 300_000)
+        self.assertEqual(result["after"]["equity"], -20_000)
+        self.assertEqual(len(result["inputs"]), 6)
+
+    def test_housing_shocks_are_independent_and_zero_rate_amortizes(self):
+        rate_only = self.get("/api/housing-stress?reset_rate_pct=0&price_decline_pct=0")
+        self.assertEqual(rate_only["after"]["monthly_payment"], 1066.67)
+        self.assertEqual(rate_only["change"]["ltv"], 0)
+
+        price_only = self.get("/api/housing-stress?reset_rate_pct=4&price_decline_pct=20")
+        self.assertEqual(price_only["change"]["monthly_payment"], 0)
+        self.assertEqual(price_only["after"]["ltv"], 1)
+        self.assertEqual(price_only["after"]["equity"], 0)
+
+    def test_housing_stress_validates_term_rates_and_collateral(self):
+        for query in ("remaining_months=0", "remaining_months=12.5", "reset_rate_pct=inf",
+                      "current_rate_pct=-1", "home_value=0", "price_decline_pct=100"):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(f"/api/housing-stress?{query}").status_code, 422)
+
     def test_models_drift_and_fairness_respond(self):
         models = self.get("/api/models")
         self.assertEqual(sum(model["selected"] for model in models["models"]), 1)

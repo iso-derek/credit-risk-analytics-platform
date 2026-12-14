@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from analytics import applicant_explanation, concentration_summary, missingness_summary, segment_loss_summary  # noqa: E402
 from data_sources import download_german_credit, download_public_credit, synthetic_dataset  # noqa: E402
+from housing_stress import MORTGAGE_INPUTS, housing_stress  # noqa: E402
 from modelling import applicant_sensitivity, model_feature_importance, score_band, train_credit_models  # noqa: E402
 from monitoring import feature_drift_table, score_drift_summary  # noqa: E402
 from research import compare_selections, loss_scenarios, result_bundle  # noqa: E402
@@ -226,6 +227,25 @@ def applicant(application_id: str, dataset: Dataset = "synthetic"):
 
 
 # ---------------------------------------------------------------- scenarios
+@app.get("/api/housing-stress")
+def mortgage_scenario(
+    loan_balance: float = Query(MORTGAGE_INPUTS["loan_balance"].default, ge=0, le=MORTGAGE_INPUTS["loan_balance"].maximum),
+    home_value: float = Query(MORTGAGE_INPUTS["home_value"].default, ge=1, le=MORTGAGE_INPUTS["home_value"].maximum),
+    remaining_months: int = Query(MORTGAGE_INPUTS["remaining_months"].default, ge=1, le=MORTGAGE_INPUTS["remaining_months"].maximum),
+    current_rate_pct: float = Query(MORTGAGE_INPUTS["current_rate_pct"].default, ge=0, le=MORTGAGE_INPUTS["current_rate_pct"].maximum),
+    reset_rate_pct: float = Query(MORTGAGE_INPUTS["reset_rate_pct"].default, ge=0, le=MORTGAGE_INPUTS["reset_rate_pct"].maximum),
+    price_decline_pct: float = Query(MORTGAGE_INPUTS["price_decline_pct"].default, ge=0, le=MORTGAGE_INPUTS["price_decline_pct"].maximum),
+):
+    result = housing_stress(
+        loan_balance=loan_balance, home_value=home_value, remaining_months=remaining_months,
+        current_rate_pct=current_rate_pct, reset_rate_pct=reset_rate_pct, price_decline_pct=price_decline_pct,
+    )
+    return {
+        **result,
+        "inputs": [{"key": key, **field._asdict()} for key, field in MORTGAGE_INPUTS.items()],
+    }
+
+
 @app.get("/api/scenario")
 def scenario(
     dataset: Dataset = "synthetic",

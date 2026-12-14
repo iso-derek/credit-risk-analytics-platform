@@ -7,6 +7,7 @@ import plotly.express as px
 import streamlit as st
 from data_sources import synthetic_dataset, download_public_credit
 from analytics import concentration_summary, missingness_summary, segment_loss_summary
+from housing_dashboard import render_housing_stress
 from modelling import train_credit_models, model_feature_importance, applicant_sensitivity
 from monitoring import feature_drift_table, score_drift_summary
 from research import compare_selections, loss_scenarios, result_bundle
@@ -26,6 +27,7 @@ def study(source):
 try: result=study(source)
 except (ValueError,OSError,RuntimeError) as exc:
     st.error(f'Dataset or study could not be loaded: {exc}')
+    render_housing_stress()
     st.stop()
 spec,df=result['spec'],result['scored_data']
 if spec['synthetic']: st.warning('Synthetic data: results demonstrate the experiment, not real lending performance.')
@@ -174,6 +176,9 @@ with applicant:
     st.dataframe(sensitivity,hide_index=True,alt='Top model sensitivity changes for the selected held-out applicant',column_config=table_config(sensitivity))
     st.caption('PD change replaces one input with its training reference. Correlated inputs can make replacements unrealistic. This is model sensitivity, not a causal explanation or lending recommendation.')
 with scenarios:
+    render_housing_stress()
+    st.divider()
+    st.subheader("Portfolio loss scenarios")
     odds=st.slider('Default odds multiplier (assumed)',.25,4.,1.,.25,key='scenario_odds')
     lgd=st.slider('Loss given default (assumed)',0.,1.,.45,.05,key='scenario_lgd')
     exposure=st.slider('Exposure multiplier (assumed)',0.,2.,1.,.1,key='scenario_exposure')
