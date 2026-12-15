@@ -1,6 +1,9 @@
 """Streamlit presentation for the shared portfolio stress comparison."""
+import altair as alt
 import pandas as pd
 import streamlit as st
+
+from correlated_losses import DEFAULT_RHO, correlated_loss_study
 
 from analytics import portfolio_segment_fields
 from research import (
@@ -73,3 +76,55 @@ def render_portfolio_stress(scored: pd.DataFrame, currency: str) -> None:
     st.caption(STRESS_SHARE_NOTE)
     st.caption(STRESS_METHOD)
     st.download_button("Download scenario", scenario.to_csv(index=False), "credit_scenario.csv", "text/csv")
+    render_correlated_losses(scenario, lgd, currency)
+
+
+@st.cache_data(show_spinner="Simulating loss distributions…")
+def _correlated_study(pd_values, lgd, exposures, rho):
+    return correlated_loss_study(pd_values, lgd, exposures, rho)
+
+
+def render_correlated_losses(scenario: pd.DataFrame, lgd: float, currency: str) -> None:
+    st.subheader("Losses when borrowers default together")
+    st.caption(
+        "Same default probabilities, loss given default and exposures as the scenario above. "
+        "Only the dependence between defaults changes."
+    )
+    rho = st.slider(
+        "Asset correlation (ρ)", 0., .5, DEFAULT_RHO, .01, key="correlation_rho",
+        help="Share of each borrower's credit quality driven by one shared economic factor. 0 means independent defaults.",
+    )
+    result = _correlated_study(scenario.scenario_pd.to_numpy(), lgd, scenario.scenario_exposure.to_numpy(), rho)
+    summary = pd.DataFrame([
+        {"Default dependence": label, "Mean loss": result[key]["mean"], "99th-percentile loss": result[key]["p99"],
+         "99th percentile − mean": result[key]["p99_minus_mean"]}
+        for key, label in [("independent", "Independent defaults"), ("correlated", f"Correlated defaults (ρ = {rho:.2f})")]
+    ])
+    st.dataframe(
+        summary, hide_index=True, alt="Simulated loss summary for independent and correlated defaults",
+        column_config={column: st.column_config.NumberColumn(f"{column} ({currency})", format="localized")
+                       for column in summary.columns[1:]},
+    )
+    st.caption(
+        f"Expected loss (sum of PD × LGD × exposure): {currency} {result['expected_loss']:,.0f}. "
+        f"Both simulated means estimate it; the gap is Monte Carlo noise "
+        f"(standard error {currency} {result['correlated']['mean_standard_error']:,.0f} for the correlated case)."
+    )
+    bins = pd.DataFrame(result["histogram"]).assign(mid=lambda frame: (frame["from"] + frame["to"]) / 2)
+    long = bins.melt(id_vars=["mid"], value_vars=["independent", "correlated"], var_name="case", value_name="share")
+    long["case"] = long.case.map({"independent": "Independent defaults", "correlated": "Correlated defaults"})
+    areas = alt.Chart(long).mark_area(interpolate="step-after", opacity=.45).encode(
+        x=alt.X("mid:Q", title=f"Simulated portfolio loss ({currency})"),
+        y=alt.Y("share:Q", title="Share of simulated periods", axis=alt.Axis(format="%"), stack=None),
+        color=alt.Color("case:N", legend=alt.Legend(title=None, orient="top")),
+    )
+    markers = alt.Chart(pd.DataFrame({
+        "loss": [result["expected_loss"], result["correlated"]["p99"]],
+        "marker": ["Expected loss", "99th percentile (correlated)"],
+    })).mark_rule(strokeDash=[4, 4]).encode(x="loss:Q", tooltip=["marker:N", alt.Tooltip("loss:Q", format=",.0f")])
+    st.altair_chart(
+        (areas + markers).properties(height=260),
+        alt="Distribution of simulated portfolio losses for independent and correlated defaults",
+    )
+    st.caption(result["dependence_note"])
+    st.caption(f"{result['method']} {result['simulations']:,} simulated periods · seed {result['seed']}.")
