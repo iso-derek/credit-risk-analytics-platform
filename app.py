@@ -10,7 +10,8 @@ from analytics import concentration_summary, missingness_summary, segment_loss_s
 from housing_dashboard import render_housing_stress
 from modelling import train_credit_models, model_feature_importance, applicant_sensitivity
 from monitoring import feature_drift_table, score_drift_summary
-from research import compare_selections, loss_scenarios, result_bundle
+from research import compare_selections, result_bundle
+from stress_dashboard import render_portfolio_stress
 from subgroup import add_audit_groups, add_intersection_group, available_group_columns, subgroup_diagnostics
 from table_labels import readable, table_config
 
@@ -176,16 +177,9 @@ with applicant:
     st.dataframe(sensitivity,hide_index=True,alt='Top model sensitivity changes for the selected held-out applicant',column_config=table_config(sensitivity))
     st.caption('PD change replaces one input with its training reference. Correlated inputs can make replacements unrealistic. This is model sensitivity, not a causal explanation or lending recommendation.')
 with scenarios:
-    render_housing_stress()
+    render_portfolio_stress(df,spec['currency'])
     st.divider()
-    st.subheader("Portfolio loss scenarios")
-    odds=st.slider('Default odds multiplier (assumed)',.25,4.,1.,.25,key='scenario_odds')
-    lgd=st.slider('Loss given default (assumed)',0.,1.,.45,.05,key='scenario_lgd')
-    exposure=st.slider('Exposure multiplier (assumed)',0.,2.,1.,.1,key='scenario_exposure')
-    scenario=loss_scenarios(df,odds,lgd,exposure)
-    st.metric('Scenario expected loss',f"{spec['currency']} {scenario.scenario_expected_loss.sum():,.0f}",delta=f'{scenario.scenario_expected_loss.sum()-df.expected_loss.sum():,.0f}',delta_color='inverse')
-    st.caption('Sensitivity assumptions, not a forecast of how a recession changes borrower risk.')
-    st.download_button('Download scenario',scenario.to_csv(index=False),'credit_scenario.csv','text/csv')
+    render_housing_stress()
 with research:
     st.write('Does the best ranking model also give the most useful default probabilities?')
     st.json(compare_selections(result))

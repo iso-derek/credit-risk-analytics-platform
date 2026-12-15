@@ -23,12 +23,14 @@ from fastapi.staticfiles import StaticFiles
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from analytics import applicant_explanation, concentration_summary, missingness_summary, segment_loss_summary  # noqa: E402
+from analytics import (SEGMENT_FIELDS, applicant_explanation, concentration_summary, missingness_summary,  # noqa: E402
+                       portfolio_segment_fields, segment_loss_summary)
 from data_sources import download_german_credit, download_public_credit, synthetic_dataset  # noqa: E402
 from housing_stress import MORTGAGE_INPUTS, housing_stress  # noqa: E402
 from modelling import applicant_sensitivity, model_feature_importance, score_band, train_credit_models  # noqa: E402
 from monitoring import feature_drift_table, score_drift_summary  # noqa: E402
-from research import compare_selections, loss_scenarios, result_bundle  # noqa: E402
+from research import (ILLUSTRATIVE_DOWNTURN, NO_STRESS_INCREASE, STRESS_METHOD, STRESS_SHARE_NOTE,  # noqa: E402
+                      compare_selections, loss_scenarios, result_bundle, stress_segment_summary)
 from subgroup import add_audit_groups, add_intersection_group, available_group_columns, subgroup_diagnostics  # noqa: E402
 
 from api.fields import describe, label  # noqa: E402
@@ -37,7 +39,6 @@ Dataset = Literal["synthetic", "uci", "german"]
 LOADERS = {"synthetic": synthetic_dataset, "uci": download_public_credit, "german": download_german_credit}
 BANDS = ["A (<5%)", "B (5–10%)", "C (10–18%)", "D (18–30%)", "E (30%+)"]
 BAND_NAMES = {"A (<5%)": "Very low", "B (5–10%)": "Low", "C (10–18%)": "Moderate", "D (18–30%)": "High", "E (30%+)": "Very high"}
-SEGMENT_FIELDS = ["credit_score_band", "loan_purpose", "employment_status", "home_ownership", "purpose", "housing", "job", "checking_account"]
 METRIC_INFO = {
     "roc_auc": {"label": "Ranking accuracy (ROC AUC)", "kind": "ratio", "better": "higher",
                 "help": "How well the model ranks defaulters above non-defaulters. 0.5 is a coin flip, 1.0 is perfect."},
@@ -107,7 +108,8 @@ def meta(dataset: Dataset = "synthetic"):
         "currency": spec["currency"],
         "outcome": spec["target_horizon"],
         "exposure_assumption": spec["exposure_assumption"],
-        "lgd": 0.45,
+        "lgd": float(result["scored_data"].lgd.iloc[0]),
+        "illustrative_downturn": ILLUSTRATIVE_DOWNTURN,
         "model": result["best_model_name"],
         "test_applicants": int(len(result["scored_data"])),
         "fields": [describe(name) for name in features],
@@ -252,9 +254,15 @@ def scenario(
     odds: float = Query(1.0, gt=0, le=10),
     lgd: float = Query(0.45, ge=0, le=1),
     exposure: float = Query(1.0, ge=0, le=5),
+    by: str | None = None,
 ):
     df = study(dataset)["scored_data"]
+    segment_fields = portfolio_segment_fields(df)
+    by = by or segment_fields[0]
+    if by not in segment_fields:
+        raise HTTPException(status_code=400, detail="Choose a supported stress segment.")
     table = loss_scenarios(df, odds, lgd, exposure)
+    attribution = stress_segment_summary(df, table, by)
     baseline_loss = float(df.expected_loss.sum())
     scenario_loss = float(table.scenario_expected_loss.sum())
     shifted = table.scenario_pd.map(score_band)
@@ -267,6 +275,15 @@ def scenario(
                      "exposure": float(table.scenario_exposure.sum())},
         "change": scenario_loss - baseline_loss,
         "bands": bands,
+        "assumptions": {"odds": odds, "lgd": lgd, "exposure": exposure},
+        "attribution": {
+            "by": by,
+            "options": [{"key": key, "label": label(key)} for key in segment_fields],
+            "rows": records(attribution),
+            "method": STRESS_METHOD,
+            "share_note": STRESS_SHARE_NOTE,
+            "no_increase": NO_STRESS_INCREASE,
+        },
     }
 
 

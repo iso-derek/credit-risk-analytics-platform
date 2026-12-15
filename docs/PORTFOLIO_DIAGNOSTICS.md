@@ -24,3 +24,26 @@ does not assign a risk appetite limit or regulatory interpretation.
 
 Expected loss remains conditional on the displayed exposure proxy and assumed 45%
 LGD. It is not realised loss, an accounting impairment estimate or a forecast.
+
+## Portfolio stress testing
+
+The React What-if scenarios page and Streamlit Loss scenarios tab compare baseline
+and stressed expected loss for the same held-out applicants. Baseline loss sums
+`PD × LGD × EAD` across borrower records with the study's exposure proxy and
+assumed LGD. In the illustrative downturn, default odds increase by 1.5×,
+LGD rises from 45% to 50%, and exposure stays at 1.0×.
+
+The displayed odds multiplier `m` transforms each baseline probability `p` to
+`m × p / (1 − p + m × p)`. The scenario multiplies that probability by the
+selected LGD and scaled exposure. Segment membership stays fixed at baseline,
+so comparing risk bands measures loss pressure on the same borrowers.
+
+Segments are ranked by scenario loss minus baseline loss. A reviewer can compare
+each segment's share of increases with its share of baseline exposure to identify
+where a downturn concentrates additional loss. Share of increases uses the sum of
+positive segment changes as its denominator. Decreases still offset the portfolio's
+net change, and shares are blank when no segment's loss rises.
+
+The shared shock shows sensitivity to a common downturn. The model estimates
+conditional expected loss. Joint default probabilities, tail losses and capital
+adequacy require additional models and evidence.
