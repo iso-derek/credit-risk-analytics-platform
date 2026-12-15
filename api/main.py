@@ -49,8 +49,9 @@ METRIC_INFO = {
               "help": "Average squared gap between predicted probability and outcome. Lower is better."},
     "log_loss": {"label": "Log loss", "kind": "ratio", "better": "lower",
                  "help": "Penalises confident wrong predictions. Lower is better; used to pick the model."},
-    "loss_proxy_error": {"label": "Expected-loss error", "kind": "percent", "better": "lower",
-                         "help": "Gap between predicted and observed loss under the assumed 45% loss rate."},
+    "loss_proxy_error_share": {"label": "Expected-loss error", "kind": "signed_percent", "better": "zero",
+                               "help": "Predicted minus observed loss on the test applicants, as a share of observed loss, under the "
+                                       "assumed 45% loss rate. Negative means the model under-predicted. Closest to zero is best."},
 }
 
 app = FastAPI(title="Credit Risk API", version="1.0.0")

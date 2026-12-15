@@ -85,12 +85,14 @@ with overview:
 with evidence:
     st.write('Probability model selected using validation log loss:',result['best_model_name'])
     st.caption('55% training → 15% calibration → 15% model selection → 15% final testing. Final test results do not choose the model.')
-    table=pd.DataFrame({name:{k:v for k,v in m.items() if k in ['roc_auc','pr_auc','brier','log_loss','loss_proxy_error']} for name,m in result['models'].items()}).T
+    table=pd.DataFrame({name:{k:v for k,v in m.items() if k in ['roc_auc','pr_auc','brier','log_loss','loss_proxy_error_share']} for name,m in result['models'].items()}).T
     st.dataframe(table,alt='Final-test metrics for each fitted probability model',
                  column_config=table_config(table,{'brier':st.column_config.NumberColumn('Brier score',format='%.4f'),
                                                    'log_loss':st.column_config.NumberColumn('Log loss',format='%.4f'),
                                                    'roc_auc':st.column_config.NumberColumn('ROC AUC',format='%.3f'),
-                                                   'pr_auc':st.column_config.NumberColumn('PR AUC',format='%.3f')},index_label='Model'))
+                                                   'pr_auc':st.column_config.NumberColumn('PR AUC',format='%.3f'),
+                                                   'loss_proxy_error_share':st.column_config.NumberColumn('Expected-loss error',format='percent',
+                                                       help='Predicted minus observed loss as a share of observed loss, assuming 45% LGD. Negative means under-predicted; closest to zero is best.')},index_label='Model'))
     fig=px.scatter(result['reliability'],x='predicted_pd',y='observed_default_rate',size='applicants',hover_data=['bin'],
                    labels={'predicted_pd':'Mean predicted default probability','observed_default_rate':'Observed default rate','applicants':'Applicants','bin':'Probability bin'})
     fig.update_layout(xaxis_tickformat='.0%',yaxis_tickformat='.0%')

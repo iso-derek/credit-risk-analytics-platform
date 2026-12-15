@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from data_sources import synthetic_dataset, public_credit_dataset, validate_dataset
-from modelling import train_credit_models, split_applicants, applicant_sensitivity
+from modelling import train_credit_models, split_applicants, applicant_sensitivity, probability_metrics
 from research import loss_scenarios, compare_selections, result_bundle, stress_segment_summary
 
 class ResearchTests(unittest.TestCase):
@@ -85,6 +85,17 @@ class ResearchTests(unittest.TestCase):
     def test_reliability_counts_cover_holdout(self):
         self.assertEqual(self.result['reliability'].applicants.sum(),len(self.result['scored_data']))
 
+class LossErrorTests(unittest.TestCase):
+    def test_expected_loss_error_is_relative_to_observed_loss(self):
+        # Observed loss 0.45*(100+300)=180; predicted 0.45*(0.5*100+0.2*200+0.5*300)=108; error -40%.
+        metrics=probability_metrics([1,0,1,0],[.5,.2,.5,.2],[100,200,300,0])
+        self.assertAlmostEqual(metrics['loss_proxy_error'],-72)
+        self.assertAlmostEqual(metrics['loss_proxy_error_share'],-.4)
+        # Scaling exposures (e.g. TWD vs USD) must not change the share shown as a percent.
+        scaled=probability_metrics([1,0,1,0],[.5,.2,.5,.2],[1e6,2e6,3e6,0])
+        self.assertAlmostEqual(scaled['loss_proxy_error_share'],-.4)
+        self.assertTrue(np.isnan(probability_metrics([0,1],[.1,.2],[100,0])['loss_proxy_error_share']))
+
 class AppTests(unittest.TestCase):
     def test_dashboard_and_scenario_controls(self):
         from streamlit.testing.v1 import AppTest
@@ -102,6 +113,9 @@ class AppTests(unittest.TestCase):
         self.assertFalse(app.exception)
         app.slider(key='scenario_odds').set_value(2.).run(timeout=60)
         self.assertFalse(app.exception)
+        metrics_table=next(frame.value for frame in app.dataframe if frame.proto.alt=='Final-test metrics for each fitted probability model')
+        self.assertNotIn('loss_proxy_error',metrics_table.columns)
+        self.assertTrue(metrics_table['loss_proxy_error_share'].abs().lt(1).all())
 
     def test_housing_stress_updates_payment_and_ltv(self):
         from streamlit.testing.v1 import AppTest

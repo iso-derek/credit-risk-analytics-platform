@@ -1,5 +1,5 @@
 // One place that decides how every kind of value is shown to people.
-export type Kind = "money" | "percent" | "integer" | "number" | "years" | "months" | "score" | "text" | "flag" | "ratio" | "repayment";
+export type Kind = "money" | "percent" | "signed_percent" | "integer" | "number" | "years" | "months" | "score" | "text" | "flag" | "ratio" | "repayment";
 
 let currency = "USD";
 export function setCurrency(code: string) {
@@ -50,6 +50,8 @@ export function formatValue(value: unknown, kind: Kind | string): string {
       return money(value);
     case "percent":
       return percent(value);
+    case "signed_percent":
+      return `${value > 0 ? "+" : value < 0 ? "−" : ""}${percent(Math.abs(value))}`;
     case "integer":
     case "score":
       return integer(value);
