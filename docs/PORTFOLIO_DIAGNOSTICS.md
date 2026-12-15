@@ -47,3 +47,25 @@ net change, and shares are blank when no segment's loss rises.
 The shared shock shows sensitivity to a common downturn. The model estimates
 conditional expected loss. Joint default probabilities, tail losses and capital
 adequacy require additional models and evidence.
+
+## Correlated-default losses
+
+Stressed expected loss answers "how much do we expect to lose?". The correlated-default view answers a different question: "how much can losses rise in a bad period when borrowers default together?"
+
+Both cases use the PDs, LGD and exposures of the selected stress scenario. Summing `PD × LGD × EAD` does not depend on how defaults relate to one another, so expected loss is identical in both cases. Only the shape of the loss distribution changes.
+
+- **Independent defaults:** each borrower defaults with probability `PD` on their own draw.
+- **Correlated defaults:** a one-factor Gaussian model (Vasicek), the structure behind the Basel IRB capital formula. Borrower *i* defaults when `√ρ·Z + √(1−ρ)·εᵢ < Φ⁻¹(PDᵢ)`. Here `Z` is one shared economic factor per simulated period, and `ρ` is the asset correlation.
+
+`src/correlated_losses.py` simulates 20,000 periods (seed 2026) and uses the same draws for both cases. Each view reports:
+- mean loss, which estimates expected loss up to Monte Carlo error, shown as a standard error;
+- the 99th-percentile loss;
+- the gap between them, an unexpected-loss measure.
+
+A test checks the simulation against the closed-form Vasicek tail for a large portfolio of identical borrowers.
+
+**Limits:**
+- The default `ρ = 0.10` is illustrative, not estimated from these borrowers. Basel IRB uses `ρ = 0.04` for qualifying revolving retail exposures and 0.03–0.16 for other retail exposures.
+- LGD and exposure are fixed. Recoveries don't worsen when defaults cluster, so the tail is likely understated.
+- The horizon is the PD horizon of the dataset: one month for the Taiwan credit-card data.
+- This is not a capital calculation. Tranching is left for a later pass.

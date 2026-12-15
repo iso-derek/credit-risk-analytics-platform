@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from analytics import (SEGMENT_FIELDS, applicant_explanation, concentration_summary, missingness_summary,  # noqa: E402
                        portfolio_segment_fields, segment_loss_summary)
+from correlated_losses import DEFAULT_RHO, DEFAULT_SIMULATIONS, MAX_SIMULATIONS, correlated_loss_study  # noqa: E402
 from data_sources import download_german_credit, download_public_credit, synthetic_dataset  # noqa: E402
 from housing_stress import MORTGAGE_INPUTS, housing_stress  # noqa: E402
 from modelling import applicant_sensitivity, model_feature_importance, score_band, train_credit_models  # noqa: E402
@@ -285,6 +286,26 @@ def scenario(
             "no_increase": NO_STRESS_INCREASE,
         },
     }
+
+
+@lru_cache(maxsize=32)
+def _correlated(dataset: str, odds: float, lgd: float, exposure: float, rho: float, simulations: int) -> dict:
+    table = loss_scenarios(study(dataset)["scored_data"], odds, lgd, exposure)
+    return correlated_loss_study(table.scenario_pd.to_numpy(), lgd, table.scenario_exposure.to_numpy(), rho, simulations)
+
+
+@app.get("/api/correlated-losses")
+def correlated_losses(
+    dataset: Dataset = "synthetic",
+    odds: float = Query(1.0, gt=0, le=10),
+    lgd: float = Query(0.45, ge=0, le=1),
+    exposure: float = Query(1.0, ge=0, le=5),
+    rho: float = Query(DEFAULT_RHO, ge=0, le=0.5),
+    simulations: int = Query(DEFAULT_SIMULATIONS, ge=1_000, le=MAX_SIMULATIONS),
+):
+    """Independent vs one-factor correlated default losses for the selected scenario's borrowers."""
+    result = _correlated(dataset, odds, lgd, exposure, rho, simulations)
+    return {**result, "assumptions": {"odds": odds, "lgd": lgd, "exposure": exposure}}
 
 
 # ---------------------------------------------------------------- model evidence

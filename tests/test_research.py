@@ -141,4 +141,19 @@ class AppTests(unittest.TestCase):
         table = next(item.value for item in app.dataframe if "ranked by loss change" in item.proto.alt)
         self.assertTrue(table.change.eq(0).all())
 
+    def test_correlated_losses_widen_the_tail_in_streamlit(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run(timeout=120)
+        self.assertFalse(app.exception)
+        self.assertEqual(app.slider(key="correlation_rho").value, .10)
+        summary = next(item.value for item in app.dataframe if "independent and correlated" in item.proto.alt)
+        self.assertEqual(len(summary), 2)
+        gaps = summary.iloc[:, 3].tolist()
+        self.assertGreater(gaps[1], gaps[0])
+        app.slider(key="correlation_rho").set_value(0.).run(timeout=120)
+        self.assertFalse(app.exception)
+        summary = next(item.value for item in app.dataframe if "independent and correlated" in item.proto.alt)
+        self.assertEqual(summary.iloc[0, 1:].tolist(), summary.iloc[1, 1:].tolist())
+
 if __name__=='__main__': unittest.main()

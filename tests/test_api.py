@@ -79,6 +79,19 @@ class ApiTests(unittest.TestCase):
         neutral = self.get("/api/scenario")["attribution"]["rows"]
         self.assertTrue(all(row["change"] == 0 and row["share_of_increases"] is None for row in neutral))
 
+    def test_correlated_losses_share_expected_loss_with_the_stress_scenario(self):
+        query = "odds=1.5&lgd=0.5&exposure=1"
+        stress = self.get(f"/api/scenario?{query}")
+        result = self.get(f"/api/correlated-losses?{query}&rho=0.1&simulations=5000")
+        self.assertAlmostEqual(result["expected_loss"], stress["scenario"]["expected_loss"], places=4)
+        self.assertEqual(result["assumptions"], {"odds": 1.5, "lgd": 0.5, "exposure": 1.0})
+        self.assertGreater(result["correlated"]["p99_minus_mean"], result["independent"]["p99_minus_mean"])
+        for case in ("independent", "correlated"):
+            self.assertLess(abs(result[case]["mean"] - result["expected_loss"]), 4 * result[case]["mean_standard_error"])
+        self.assertIn("ρ = 0.10 is illustrative", result["dependence_note"])
+        self.assertEqual(self.client.get("/api/correlated-losses?rho=0.9").status_code, 422)
+        self.assertEqual(self.client.get("/api/correlated-losses?simulations=10").status_code, 422)
+
     def test_housing_stress_rate_reset_and_negative_equity(self):
         result = self.get("/api/housing-stress")
         self.assertAlmostEqual(result["before"]["monthly_payment"], 1689.08, places=2)
