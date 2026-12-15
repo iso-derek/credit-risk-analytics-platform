@@ -10,7 +10,7 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from data_sources import synthetic_dataset, public_credit_dataset, validate_dataset
 from modelling import train_credit_models, split_applicants, applicant_sensitivity, probability_metrics
-from research import loss_scenarios, compare_selections, result_bundle
+from research import loss_scenarios, compare_selections, result_bundle, stress_segment_summary
 
 class ResearchTests(unittest.TestCase):
     @classmethod
@@ -50,6 +50,22 @@ class ResearchTests(unittest.TestCase):
         np.testing.assert_allclose(scenario.scenario_pd,[0,1/3,1])
         np.testing.assert_allclose(scenario.scenario_expected_loss,[0,50/3,50])
         with self.assertRaises(ValueError): loss_scenarios(df,lgd=1.1)
+    def test_stress_attribution_pairs_borrowers_and_accounts_for_offsets(self):
+        baseline = pd.DataFrame({
+            "application_id": ["a", "b", "c"], "group": ["Retail", "Retail", None],
+            "ead": [100., 100., 300.], "expected_loss": [10., 20., 30.],
+        })
+        scenario = pd.DataFrame({
+            "application_id": ["c", "b", "a"], "scenario_expected_loss": [20., 25., 25.],
+        })
+        rows = stress_segment_summary(baseline, scenario, "group")
+        self.assertEqual(rows.segment.tolist(), ["Retail", "Missing"])
+        self.assertEqual(rows.change.tolist(), [20., -10.])
+        self.assertEqual(rows.share_of_increases.tolist(), [1., 0.])
+        self.assertEqual(rows.exposure_share.tolist(), [.4, .6])
+        self.assertEqual(rows.change.sum(), 10.)
+        with self.assertRaisesRegex(ValueError, "same applicants"):
+            stress_segment_summary(baseline, scenario.iloc[:2], "group")
     def test_public_schema_keeps_currency_and_exposure_proxy(self):
         raw=pd.DataFrame({f'X{i}':np.ones(200)*100 for i in range(1,24)})
         raw['ID']=np.arange(200);raw['Y']=np.tile([0,1],100);raw.loc[0,'X12']=-5
@@ -119,5 +135,39 @@ class AppTests(unittest.TestCase):
         self.assertEqual(metrics["Monthly principal & interest after reset"], "$1,689.08")
         self.assertEqual(metrics["Loan-to-value after price decline"], "100.0%")
         self.assertFalse(any("exceeds the stressed home value" in warning.value for warning in app.warning))
+
+    def test_portfolio_stress_shows_ranked_segments_and_neutral_baseline(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run(timeout=60)
+        self.assertFalse(app.exception)
+        self.assertEqual(app.slider(key="scenario_odds").value, 1.5)
+        self.assertEqual(app.slider(key="scenario_lgd").value, .50)
+        app.selectbox(key="scenario_segment").select("loan_purpose").run(timeout=60)
+        self.assertFalse(app.exception)
+        table = next(item.value for item in app.dataframe if "ranked by loss change" in item.proto.alt)
+        self.assertTrue(table.change.is_monotonic_decreasing)
+        self.assertGreater(table.change.iloc[0], 0)
+        app.slider(key="scenario_odds").set_value(1.)
+        app.slider(key="scenario_lgd").set_value(.45)
+        app.run(timeout=60)
+        self.assertFalse(app.exception)
+        table = next(item.value for item in app.dataframe if "ranked by loss change" in item.proto.alt)
+        self.assertTrue(table.change.eq(0).all())
+
+    def test_correlated_losses_widen_the_tail_in_streamlit(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run(timeout=120)
+        self.assertFalse(app.exception)
+        self.assertEqual(app.slider(key="correlation_rho").value, .10)
+        summary = next(item.value for item in app.dataframe if "independent and correlated" in item.proto.alt)
+        self.assertEqual(len(summary), 2)
+        gaps = summary.iloc[:, 3].tolist()
+        self.assertGreater(gaps[1], gaps[0])
+        app.slider(key="correlation_rho").set_value(0.).run(timeout=120)
+        self.assertFalse(app.exception)
+        summary = next(item.value for item in app.dataframe if "independent and correlated" in item.proto.alt)
+        self.assertEqual(summary.iloc[0, 1:].tolist(), summary.iloc[1, 1:].tolist())
 
 if __name__=='__main__': unittest.main()

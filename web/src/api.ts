@@ -14,6 +14,8 @@ export interface Band {
   name: string;
   range: string;
 }
+export interface StressSettings { odds: number; lgd: number; exposure: number }
+
 export interface Meta {
   dataset: Dataset;
   synthetic: boolean;
@@ -25,6 +27,7 @@ export interface Meta {
   outcome: string;
   exposure_assumption: string;
   lgd: number;
+  illustrative_downturn: StressSettings;
   model: string;
   test_applicants: number;
   fields: Field[];
