@@ -6,7 +6,7 @@ import { useDataset } from "../context";
 import { formatValue, integer, percent } from "../format";
 import { Card, ErrorState, PageHead, Skeleton } from "../components/ui";
 
-interface Metric { key: string; label: string; kind: string; better: "higher" | "lower"; help: string }
+interface Metric { key: string; label: string; kind: string; better: "higher" | "lower" | "zero"; help: string }
 interface ModelRow extends Record<string, unknown> { name: string; algorithm: string; variant: string; selected: boolean; best_ranking: boolean }
 interface ModelsData {
   selected: string;
@@ -39,6 +39,7 @@ export default function ModelQuality() {
   const selected = data.models.find((model) => model.selected)!;
   const best = (metric: Metric) => {
     const values = data.models.map((model) => Number(model[metric.key]));
+    if (metric.better === "zero") return values.reduce((closest, value) => (Math.abs(value) < Math.abs(closest) ? value : closest));
     return metric.better === "higher" ? Math.max(...values) : Math.min(...values);
   };
 
@@ -59,7 +60,7 @@ export default function ModelQuality() {
           <div className="card" key={metric.key} title={metric.help}>
             <div className="stat-label">{metric.label}</div>
             <div className="stat-value">{formatValue(Number(selected[metric.key]), metric.kind)}</div>
-            <div className="stat-note">{metric.better === "higher" ? "Higher is better" : "Lower is better"}</div>
+            <div className="stat-note">{metric.better === "higher" ? "Higher is better" : metric.better === "zero" ? "Closest to zero is best" : "Lower is better"}</div>
           </div>
         ))}
       </div>

@@ -48,7 +48,8 @@ def probability_metrics(y,p,ead,lgd=.45):
             'brier':float(brier_score_loss(y,p)),'log_loss':float(log_loss(y,p,labels=[0,1])),
             'precision':float(precision_score(y,p>=.5,zero_division=0)),'recall':float(recall_score(y,p>=.5,zero_division=0)),
             'confusion_matrix':confusion_matrix(y,p>=.5,labels=[0,1]),'expected_loss':predicted,
-            'default_weighted_loss_proxy':proxy,'loss_proxy_error':predicted-proxy}
+            'default_weighted_loss_proxy':proxy,'loss_proxy_error':predicted-proxy,
+            'loss_proxy_error_share':(predicted-proxy)/proxy if proxy>0 else float('nan')}
 
 
 def reliability_table(y,p,bins=10):

@@ -89,6 +89,9 @@ class ApiTests(unittest.TestCase):
     def test_models_drift_and_fairness_respond(self):
         models = self.get("/api/models")
         self.assertEqual(sum(model["selected"] for model in models["models"]), 1)
+        error = next(metric for metric in models["metrics"] if metric["label"] == "Expected-loss error")
+        self.assertEqual((error["key"], error["kind"], error["better"]), ("loss_proxy_error_share", "signed_percent", "zero"))
+        self.assertTrue(all(abs(model["loss_proxy_error_share"]) < 1 for model in models["models"]))
         drift = self.get("/api/drift")
         self.assertIn("psi", drift["score"])
         fairness = self.get("/api/fairness?group=employment_status&second=home_ownership")
