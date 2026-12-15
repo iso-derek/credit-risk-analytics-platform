@@ -69,6 +69,20 @@ def missingness_summary(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values(["missing_rate", "field"], ascending=[False, True], ignore_index=True)
 
 
+SEGMENT_FIELDS = (
+    "credit_score_band", "loan_purpose", "employment_status", "home_ownership",
+    "purpose", "housing", "job", "checking_account",
+)
+
+
+def portfolio_segment_fields(scored: pd.DataFrame) -> list[str]:
+    """List the portfolio's useful segmentation dimensions."""
+    return [
+        key for key in SEGMENT_FIELDS
+        if key in scored and scored[key].nunique(dropna=False) > 1
+    ] or ["credit_score_band"]
+
+
 def segment_loss_summary(df: pd.DataFrame, group_column: str) -> pd.DataFrame:
     """Aggregate exposure and expected loss without changing applicant scores."""
     required = {group_column, "application_id", "probability_default", "ead", "expected_loss"}
