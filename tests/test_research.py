@@ -160,7 +160,9 @@ class AppTests(unittest.TestCase):
 
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run(timeout=120)
         self.assertFalse(app.exception)
-        self.assertEqual(app.slider(key="correlation_rho").value, .10)
+        self.assertEqual(app.slider(key="correlation_rho").value, .025)
+        references = next(item.value for item in app.dataframe if "Basel correlations" in item.proto.alt)
+        self.assertTrue(references.p99.is_monotonic_increasing)
         summary = next(item.value for item in app.dataframe if "independent and correlated" in item.proto.alt)
         self.assertEqual(len(summary), 2)
         gaps = summary.iloc[:, 3].tolist()

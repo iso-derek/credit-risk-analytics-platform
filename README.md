@@ -15,6 +15,7 @@ Credit Risk Studio estimates borrower default probabilities on real public credi
 | Expected loss | PD × LGD × EAD by applicant, risk band and segment, with concentration measures that reconcile to the total | `src/analytics.py`, [portfolio diagnostics](docs/PORTFOLIO_DIAGNOSTICS.md) |
 | Stress testing | Shifts in default odds, LGD and exposure, with the loss increase split by segment and by driver (PD vs LGD) | `src/research.py`, What-if scenarios page |
 | Correlated defaults | One-factor Gaussian (Vasicek) Monte Carlo comparing independent and correlated defaults on the same PDs, LGDs and exposures: mean, 99th percentile and the gap between them, checked against the closed-form Vasicek tail | `src/correlated_losses.py` |
+| Default correlation estimate | Maximum likelihood on the one-factor model with persistent credit conditions, a profile-likelihood interval, and sensitivity to the assumed loss given default | `src/correlation_estimate.py` |
 | Housing stress | Mortgage payment after a rate reset, and loan-to-value after a house-price fall | Housing stress panel |
 | Fairness check | Calibration, discrimination and threshold errors by group on the final test set, with bootstrap intervals and suppression of small groups. Protected characteristics are **never** model inputs. | [subgroup diagnostics](docs/SUBGROUP_DIAGNOSTICS.md) |
 | Drift monitoring | Population stability index (PSI) for predictors and scores against a fixed training reference | [drift monitoring](docs/DRIFT_MONITORING.md) |
@@ -29,6 +30,8 @@ Credit Risk Studio estimates borrower default probabilities on real public credi
 
 The real datasets are downloaded from UCI on demand and are not stored in this repository.
 
+The correlation estimate uses the Federal Reserve Board's credit-card charge-off rate for all U.S. commercial banks, from 1985 ([FRED series CORCCACBS](https://fred.stlouisfed.org/series/CORCCACBS)). It is in the public domain, so a copy is stored in `src/reference_data/`. Refresh it with `python scripts/fetch_chargeoff_rates.py`.
+
 **Known limits, stated on screen:**
 - LGD is an assumption (45% by default), not observed recovery.
 - Statement balance stands in for exposure at default.
@@ -38,7 +41,8 @@ The real datasets are downloaded from UCI on demand and are not stored in this r
 
 - **Model choice on the Taiwan data:** calibrated random forest, with test ROC AUC 0.777, Brier score 0.136 and log loss 0.432. Choosing on probability accuracy rather than ranking improved the Brier score by 0.0007 (95% interval 0.00002 to 0.0013): real but small. See [recorded results](docs/RESEARCH_RESULTS.md).
 - **Expected-loss accuracy:** the chosen model under-predicted the assumed loss by about 6%. That is the largest error of the four candidates, even though it has the best log loss. Better probability scores did not give the best currency-weighted loss estimate.
-- **Correlation matters more than the average:** under the illustrative downturn on the Taiwan test portfolio, the expected loss is NT$29.7M whether defaults are independent or correlated. The 99th-percentile loss is NT$32.3M if defaults are independent, and NT$55.4M at an asset correlation of ρ = 0.10. The tail gap above the mean is about 9.6 times larger. The value ρ = 0.10 is illustrative, not estimated.
+- **Correlation matters more than the average:** under the illustrative downturn on the Taiwan test portfolio, the expected loss is NT$29.7M whether defaults are independent or correlated. The 99th-percentile loss is NT$32.3M if defaults are independent, and NT$41.7M at an asset correlation of ρ = 0.025. The tail gap above the mean is about 4.5 times larger.
+- **How correlated are defaults?** 41 years of U.S. credit-card charge-offs imply ρ ≈ 0.026, with a wide 95% interval of 0.014 to 0.100. Basel's 0.04 for credit cards lies inside it. Across that interval, the 99th-percentile loss runs from NT$38.2M to NT$55.0M. Two years drive much of the result: on a simpler estimate, leaving out 2009 and 2010 cuts ρ from 0.025 to 0.016. See [method and limits](docs/PORTFOLIO_DIAGNOSTICS.md#estimating-the-correlation).
 
 ## Run it
 
@@ -91,7 +95,7 @@ The next stage reconciles three loss views of the same portfolio:
 - Basel IRB capital;
 - simulated economic capital.
 
-It also replaces the illustrative ρ with one estimated from historical charge-off rates. The cross-project roadmap and the record of which concepts have been learned and applied live in the [Fintech Research Lab hub](https://github.com/iso-derek/fintech-research-lab).
+The cross-project roadmap and the record of which concepts have been learned and applied live in the [Fintech Research Lab hub](https://github.com/iso-derek/fintech-research-lab).
 
 ## Author
 
