@@ -14,7 +14,9 @@ economic factor per simulated period and ``e_i`` is the borrower's own shock.
 import numpy as np
 from scipy.stats import norm
 
-DEFAULT_RHO = 0.10
+from correlation_estimate import correlation_study
+
+DEFAULT_RHO = 0.025  # rounded from correlation_study(); a test keeps the two in step
 DEFAULT_SIMULATIONS = 20_000
 MAX_SIMULATIONS = 50_000
 SEED = 2026
@@ -23,9 +25,9 @@ CHUNK = 500
 
 DEPENDENCE_NOTE = (
     "Asset correlation ρ is the share of each borrower's credit quality explained by one shared economic factor. "
-    "ρ = 0 means defaults are independent. The default ρ = 0.10 is illustrative, not estimated from this data. "
-    "For comparison, the Basel IRB formula sets ρ = 0.04 for qualifying revolving retail exposures such as credit "
-    "cards and 0.03–0.16 for other retail exposures."
+    "ρ = 0 means defaults are independent. The starting value, ρ = 0.025, is rounded from an estimate based on U.S. "
+    "credit-card charge-offs, not on the borrowers shown here. For comparison, the Basel IRB formula sets ρ = 0.04 for "
+    "qualifying revolving retail exposures such as credit cards and 0.03–0.16 for other retail exposures."
 )
 METHOD = (
     "Monte Carlo simulation of one loss period at the PD horizon of the data. Each simulated period draws one "
@@ -94,6 +96,28 @@ def correlated_loss_study(pd_, lgd, ead, rho: float = DEFAULT_RHO, simulations: 
         "dependence_note": DEPENDENCE_NOTE,
         "method": METHOD,
     }
+
+
+def large_portfolio_tail(pd_, lgd, ead, rho: float, quantile: float = TAIL) -> float:
+    """Loss at a quantile of the shared factor, ignoring borrower-level luck (closed form, mixed PDs allowed)."""
+    if not 0 <= rho < 1 or not 0 < quantile < 1:
+        raise ValueError("Use a correlation in [0, 1) and a quantile between 0 and 1.")
+    p = np.asarray(pd_, float)
+    weights = np.broadcast_to(np.asarray(lgd, float), p.shape) * np.asarray(ead, float)
+    conditional = norm.cdf((norm.ppf(p) + np.sqrt(rho) * norm.ppf(quantile)) / np.sqrt(1 - rho))
+    return float(np.sum(conditional * weights))
+
+
+def correlation_references(pd_, lgd, ead) -> list[dict]:
+    """99th-percentile loss for the same borrowers at the estimated and regulatory correlations."""
+    study = correlation_study()
+    choices = [
+        ("Estimate, low end of 95% interval", study["low"]),
+        ("Estimate from U.S. card charge-offs", study["rho"]),
+        ("Basel IRB, credit cards", study["basel_rho"]),
+        ("Estimate, high end of 95% interval", study["high"]),
+    ]
+    return [{"label": label, "rho": rho, "p99": large_portfolio_tail(pd_, lgd, ead, rho)} for label, rho in choices]
 
 
 def vasicek_tail_loss_rate(pd_: float, lgd: float, rho: float, quantile: float = TAIL) -> float:

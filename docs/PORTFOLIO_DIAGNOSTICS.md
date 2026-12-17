@@ -65,7 +65,34 @@ Both cases use the PDs, LGD and exposures of the selected stress scenario. Summi
 A test checks the simulation against the closed-form Vasicek tail for a large portfolio of identical borrowers.
 
 **Limits:**
-- The default `ρ = 0.10` is illustrative, not estimated from these borrowers. Basel IRB uses `ρ = 0.04` for qualifying revolving retail exposures and 0.03–0.16 for other retail exposures.
+- The default `ρ = 0.025` is rounded from the U.S. estimate below, not estimated from these borrowers. Basel IRB uses `ρ = 0.04` for qualifying revolving retail exposures and 0.03–0.16 for other retail exposures.
 - LGD and exposure are fixed. Recoveries don't worsen when defaults cluster, so the tail is likely understated.
 - The horizon is the PD horizon of the dataset: one month for the Taiwan credit-card data.
 - This is not a capital calculation. Tranching is left for a later pass.
+
+## Estimating the correlation
+
+`src/correlation_estimate.py` estimates `ρ` from the Federal Reserve Board's credit-card charge-off rate, 1985–2025.
+
+**Why swings in losses reveal `ρ`:** in a very large portfolio, individual luck averages out, so the default rate moves only with the shared factor. Under the Vasicek model, `y = Φ⁻¹(default rate)` is then normal with variance `v = ρ / (1 − ρ)`, so `ρ = v / (1 + v)`. Bigger swings between good and bad years mean a higher `ρ`.
+
+**Steps:**
+1. Average the four quarterly rates in each complete calendar year (41 years).
+2. Divide by an assumed loss given default (75%) to approximate a default rate, then apply `Φ⁻¹`.
+3. Fit a stationary AR(1) by maximum likelihood, because good and bad credit years cluster (estimated persistence 0.75). Its long-run variance is `v`.
+4. Take the 95% interval from the profile likelihood.
+
+| Assumed LGD | Estimated ρ | 95% interval |
+|---|---:|---:|
+| 45% | 0.033 | 0.018 to 0.125 |
+| 60% | 0.028 | 0.015 to 0.110 |
+| **75%** | **0.026** | **0.014 to 0.100** |
+| 90% | 0.024 | 0.013 to 0.094 |
+| 100% | 0.023 | 0.012 to 0.090 |
+
+**Limits:**
+- The interval is approximate and the estimate tends to run low. `scripts/check_correlation_coverage.py` measures both on simulated histories where the true `ρ` is known: coverage was 91–93%, and the median estimate was about 20% below the true value.
+- Charge-offs are a proxy for defaults: net of recoveries, delayed, and dependent on the LGD assumption. A constant LGD also attributes any swing in recoveries to `ρ`.
+- Every change over time counts as correlation, including lending standards, bankruptcy law and pandemic support.
+- A normal factor makes 2009 and 2010 about 2.9-standard-deviation years, roughly 1 in 500. Real crises are probably more common or more severe than the model implies.
+- The series covers all U.S. banks and annual rates. A single bank, another country, or the one-month Taiwan default window may differ.

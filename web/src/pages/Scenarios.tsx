@@ -7,6 +7,7 @@ import { integer, money, percent } from "../format";
 import { Card, ErrorState, PageHead, Segmented, Skeleton, Slider, Stat } from "../components/ui";
 import HousingStress from "../components/HousingStress";
 import CorrelatedLosses from "../components/CorrelatedLosses";
+import CorrelationEstimate from "../components/CorrelationEstimate";
 
 interface StressSegment {
   segment: string;
@@ -162,6 +163,7 @@ function PortfolioScenarios({ downturn, baselineLgd }: { downturn: StressSetting
               </p>
               <SegmentAttribution attribution={data.attribution} by={by} onChange={setBy} />
               <CorrelatedLosses settings={data.assumptions} />
+              <CorrelationEstimate />
               <Card title="How applicants move between risk bands" sub="Number of applicants in each band at baseline and under the scenario">
                 <div style={{ height: 260 }}>
                   <ResponsiveContainer>

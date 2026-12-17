@@ -15,6 +15,7 @@ interface CorrelatedData {
   expected_loss: number;
   independent: LossSummary;
   correlated: LossSummary;
+  references: { label: string; rho: number; p99: number }[];
   histogram: { from: number; to: number; independent: number; correlated: number }[];
   dependence_note: string;
   method: string;
@@ -27,7 +28,7 @@ const CASES = [
 
 export default function CorrelatedLosses({ settings }: { settings: StressSettings }) {
   const { dataset } = useDataset();
-  const [rho, setRho] = useState(0.1);
+  const [rho, setRho] = useState(0.025);
   const [debouncedRho, setDebouncedRho] = useState(rho);
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedRho(rho), 200);
@@ -39,7 +40,7 @@ export default function CorrelatedLosses({ settings }: { settings: StressSetting
     <Card title="Losses when borrowers default together"
       sub="Same default probabilities, loss given default and exposures as the scenario above. Only the dependence between defaults changes.">
       <div className="stack" aria-busy={loading}>
-        <Slider label="Asset correlation (ρ)" value={rho} min={0} max={0.5} step={0.01} display={rho.toFixed(2)}
+        <Slider label="Asset correlation (ρ)" value={rho} min={0} max={0.5} step={0.005} display={rho.toFixed(3)}
           onChange={setRho} help="Share of each borrower's credit quality driven by one shared economic factor. 0 means independent defaults." />
         {error ? <ErrorState message={error} /> : !data ? <Skeleton height={300} /> : (
           <>
@@ -54,7 +55,7 @@ export default function CorrelatedLosses({ settings }: { settings: StressSetting
                 <tbody>
                   {CASES.map(({ key, label }) => (
                     <tr key={key}>
-                      <th scope="row" style={{ textTransform: "none" }}>{key === "correlated" ? `${label} (ρ = ${data.rho.toFixed(2)})` : label}</th>
+                      <th scope="row" style={{ textTransform: "none" }}>{key === "correlated" ? `${label} (ρ = ${data.rho.toFixed(3)})` : label}</th>
                       <td className="right">{money(data[key].mean)}</td>
                       <td className="right">{money(data[key].p99)}</td>
                       <td className="right">{money(data[key].p99_minus_mean)}</td>
@@ -92,6 +93,28 @@ export default function CorrelatedLosses({ settings }: { settings: StressSetting
               </ResponsiveContainer>
             </div>
             <p className="small muted">Dashed line: expected loss. Dotted line: 99th-percentile loss with correlated defaults.</p>
+            <div className="scroll-x" tabIndex={0}>
+              <table className="table" aria-label="99th-percentile loss at the estimated and Basel correlations">
+                <thead>
+                  <tr>
+                    <th scope="col">Correlation used</th><th scope="col" className="right" style={{ textTransform: "none" }}>ρ</th>
+                    <th scope="col" className="right">99th-percentile loss</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.references.map(row => (
+                    <tr key={row.label}>
+                      <th scope="row" style={{ textTransform: "none" }}>{row.label}</th>
+                      <td className="right">{row.rho.toFixed(3)}</td>
+                      <td className="right">{money(row.p99)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="small muted">
+              This table uses the large-portfolio formula, so it leaves out the small effect of individual borrowers' luck.
+            </p>
             <p className="small muted">{data.dependence_note}</p>
             <p className="small muted">
               {data.method} {integer(data.simulations)} simulated periods · {integer(data.borrowers)} borrowers · seed {data.seed}.

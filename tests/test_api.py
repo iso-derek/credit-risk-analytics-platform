@@ -88,7 +88,13 @@ class ApiTests(unittest.TestCase):
         self.assertGreater(result["correlated"]["p99_minus_mean"], result["independent"]["p99_minus_mean"])
         for case in ("independent", "correlated"):
             self.assertLess(abs(result[case]["mean"] - result["expected_loss"]), 4 * result[case]["mean_standard_error"])
-        self.assertIn("ρ = 0.10 is illustrative", result["dependence_note"])
+        self.assertIn("U.S. credit-card charge-offs", result["dependence_note"])
+        tails = [row["p99"] for row in result["references"]]
+        self.assertEqual(tails, sorted(tails))
+        self.assertEqual(self.get(f"/api/correlated-losses?{query}&simulations=1000")["rho"], 0.025)
+        estimate = self.get("/api/correlation-estimate")
+        self.assertTrue(estimate["low"] < estimate["basel_rho"] < estimate["high"])
+        self.assertEqual(estimate["rho"], result["references"][1]["rho"])
         self.assertEqual(self.client.get("/api/correlated-losses?rho=0.9").status_code, 422)
         self.assertEqual(self.client.get("/api/correlated-losses?simulations=10").status_code, 422)
 

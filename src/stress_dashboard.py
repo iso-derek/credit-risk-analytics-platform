@@ -3,7 +3,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from correlated_losses import DEFAULT_RHO, correlated_loss_study
+from correlated_losses import DEFAULT_RHO, correlated_loss_study, correlation_references
+from correlation_estimate import correlation_study
 
 from analytics import portfolio_segment_fields
 from research import (
@@ -91,14 +92,14 @@ def render_correlated_losses(scenario: pd.DataFrame, lgd: float, currency: str) 
         "Only the dependence between defaults changes."
     )
     rho = st.slider(
-        "Asset correlation (ρ)", 0., .5, DEFAULT_RHO, .01, key="correlation_rho",
+        "Asset correlation (ρ)", 0., .5, DEFAULT_RHO, .005, format="%.3f", key="correlation_rho",
         help="Share of each borrower's credit quality driven by one shared economic factor. 0 means independent defaults.",
     )
     result = _correlated_study(scenario.scenario_pd.to_numpy(), lgd, scenario.scenario_exposure.to_numpy(), rho)
     summary = pd.DataFrame([
         {"Default dependence": label, "Mean loss": result[key]["mean"], "99th-percentile loss": result[key]["p99"],
          "99th percentile − mean": result[key]["p99_minus_mean"]}
-        for key, label in [("independent", "Independent defaults"), ("correlated", f"Correlated defaults (ρ = {rho:.2f})")]
+        for key, label in [("independent", "Independent defaults"), ("correlated", f"Correlated defaults (ρ = {rho:.3f})")]
     ])
     st.dataframe(
         summary, hide_index=True, alt="Simulated loss summary for independent and correlated defaults",
@@ -128,3 +129,29 @@ def render_correlated_losses(scenario: pd.DataFrame, lgd: float, currency: str) 
     )
     st.caption(result["dependence_note"])
     st.caption(f"{result['method']} {result['simulations']:,} simulated periods · seed {result['seed']}.")
+    render_correlation_estimate(scenario, lgd, currency)
+
+
+def render_correlation_estimate(scenario: pd.DataFrame, lgd: float, currency: str) -> None:
+    study = correlation_study()
+    st.subheader("What correlation does history imply?")
+    st.markdown(
+        f"U.S. credit-card charge-offs, {study['first_year']}–{study['last_year']}, imply **ρ ≈ {study['rho']:.3f}** "
+        f"(95% interval {study['low']:.3f} to {study['high']:.3f}). Basel uses {study['basel_rho']:.2f} for credit cards. "
+        f"On a simpler estimate that ignores how good and bad years cluster, leaving out 2009 and 2010 lowers ρ from "
+        f"{study['crisis']['all_years']:.3f} to {study['crisis']['excluded']:.3f}."
+    )
+    references = pd.DataFrame(correlation_references(
+        scenario.scenario_pd.to_numpy(), lgd, scenario.scenario_exposure.to_numpy()))
+    st.dataframe(
+        references, hide_index=True, alt="99th-percentile loss at the estimated and Basel correlations",
+        column_config={
+            "label": st.column_config.TextColumn("Correlation"), "rho": st.column_config.NumberColumn("ρ", format="%.3f"),
+            "p99": st.column_config.NumberColumn(f"99th-percentile loss ({currency})", format="localized"),
+        },
+    )
+    st.caption("Large-portfolio formula, so it leaves out the small effect of individual borrowers' luck.")
+    with st.expander("How this is estimated, and its limits"):
+        st.markdown(study["method"])
+        st.markdown("\n".join(f"- {limit}" for limit in study["limits"]))
+        st.caption(f"Source: [{study['source']}]({study['source_url']})")

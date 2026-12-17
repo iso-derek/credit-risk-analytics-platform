@@ -25,7 +25,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from analytics import (SEGMENT_FIELDS, applicant_explanation, concentration_summary, missingness_summary,  # noqa: E402
                        portfolio_segment_fields, segment_loss_summary)
-from correlated_losses import DEFAULT_RHO, DEFAULT_SIMULATIONS, MAX_SIMULATIONS, correlated_loss_study  # noqa: E402
+from correlated_losses import (DEFAULT_RHO, DEFAULT_SIMULATIONS, MAX_SIMULATIONS, correlated_loss_study,  # noqa: E402
+                               correlation_references)
+from correlation_estimate import correlation_study  # noqa: E402
 from data_sources import download_german_credit, download_public_credit, synthetic_dataset  # noqa: E402
 from housing_stress import MORTGAGE_INPUTS, housing_stress  # noqa: E402
 from modelling import applicant_sensitivity, model_feature_importance, score_band, train_credit_models  # noqa: E402
@@ -292,7 +294,15 @@ def scenario(
 @lru_cache(maxsize=32)
 def _correlated(dataset: str, odds: float, lgd: float, exposure: float, rho: float, simulations: int) -> dict:
     table = loss_scenarios(study(dataset)["scored_data"], odds, lgd, exposure)
-    return correlated_loss_study(table.scenario_pd.to_numpy(), lgd, table.scenario_exposure.to_numpy(), rho, simulations)
+    pd_values, exposures = table.scenario_pd.to_numpy(), table.scenario_exposure.to_numpy()
+    return {**correlated_loss_study(pd_values, lgd, exposures, rho, simulations),
+            "references": correlation_references(pd_values, lgd, exposures)}
+
+
+@app.get("/api/correlation-estimate")
+def correlation_estimate():
+    """Default correlation implied by U.S. credit-card charge-off history (the same for every dataset)."""
+    return correlation_study()
 
 
 @app.get("/api/correlated-losses")
