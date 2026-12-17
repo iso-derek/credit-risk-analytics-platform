@@ -1,7 +1,7 @@
 pandas
 numpy
 scikit-learn
-streamlit>=1.67,<1.68
+streamlit>=1.68.0,<1.69
 plotly
 python-dateutil
 requests>=2.31
