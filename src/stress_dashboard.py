@@ -142,7 +142,7 @@ def render_correlation_estimate(scenario: pd.DataFrame, lgd: float, currency: st
         f"{study['crisis']['all_years']:.3f} to {study['crisis']['excluded']:.3f}."
     )
     references = pd.DataFrame(correlation_references(
-        scenario.scenario_pd.to_numpy(), lgd, scenario.scenario_exposure.to_numpy()))
+        scenario.scenario_pd.to_numpy(), lgd, scenario.scenario_exposure.to_numpy())).round({"p99": 0})
     st.dataframe(
         references, hide_index=True, alt="99th-percentile loss at the estimated and Basel correlations",
         column_config={
