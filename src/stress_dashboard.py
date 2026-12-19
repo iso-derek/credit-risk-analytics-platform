@@ -5,6 +5,7 @@ import streamlit as st
 
 from correlated_losses import DEFAULT_RHO, correlated_loss_study, correlation_references
 from correlation_estimate import correlation_study
+from loss_measures import loss_measures_study
 
 from analytics import portfolio_segment_fields
 from research import (
@@ -18,7 +19,7 @@ from research import (
 from table_labels import readable, table_config
 
 
-def render_portfolio_stress(scored: pd.DataFrame, currency: str) -> None:
+def render_portfolio_stress(scored: pd.DataFrame, currency: str, spec: dict | None = None) -> None:
     st.subheader("Portfolio stress testing")
     st.caption(
         f"The illustrative downturn starts at {ILLUSTRATIVE_DOWNTURN['odds']:.2f}× default odds "
@@ -77,6 +78,8 @@ def render_portfolio_stress(scored: pd.DataFrame, currency: str) -> None:
     st.caption(STRESS_SHARE_NOTE)
     st.caption(STRESS_METHOD)
     st.download_button("Download scenario", scenario.to_csv(index=False), "credit_scenario.csv", "text/csv")
+    if spec is not None:
+        render_loss_measures(scored, scenario, lgd, spec, currency)
     render_correlated_losses(scenario, lgd, currency)
 
 
@@ -155,3 +158,55 @@ def render_correlation_estimate(scenario: pd.DataFrame, lgd: float, currency: st
         st.markdown(study["method"])
         st.markdown("\n".join(f"- {limit}" for limit in study["limits"]))
         st.caption(f"Source: [{study['source']}]({study['source_url']})")
+
+
+@st.cache_data(show_spinner="Calculating provision and capital…")
+def _loss_measures(_scored, _scenario, lgd, spec, key):
+    return loss_measures_study(_scored, _scenario, lgd, spec)
+
+
+def render_loss_measures(scored: pd.DataFrame, scenario: pd.DataFrame, lgd: float, spec: dict, currency: str) -> None:
+    key = (len(scored), float(scenario.scenario_pd.sum()), float(scenario.scenario_exposure.sum()))
+    study = _loss_measures(scored, scenario, lgd, spec, key)
+    st.subheader("One portfolio, three loss numbers")
+    st.caption(
+        "Same borrowers, default probabilities and loss given default as the scenario above. The provision covers expected "
+        "losses; both capital figures cover unexpected losses."
+    )
+    measures = pd.DataFrame(study["measures"])[["label", "value", "share_of_exposure"]].round({"value": 0})
+    st.dataframe(
+        measures, hide_index=True, alt="IFRS 9 provision, Basel IRB capital and economic capital for the scenario",
+        column_config={
+            "label": st.column_config.TextColumn("Measure"),
+            "value": st.column_config.NumberColumn(f"Amount ({currency})", format="localized"),
+            "share_of_exposure": st.column_config.NumberColumn("Share of exposure", format="percent"),
+        },
+    )
+    bridges = pd.DataFrame(
+        [{"bridge": "Provision", **row} for row in study["provision_bridge"]]
+        + [{"bridge": "Capital", **row} for row in study["capital_bridge"]]
+    ).round({"change": 0, "total": 0})
+    st.dataframe(
+        bridges, hide_index=True, alt="Steps from expected loss to the provision, and from Basel to economic capital",
+        column_config={
+            "bridge": st.column_config.TextColumn("Bridge"), "label": st.column_config.TextColumn("Step"),
+            "change": st.column_config.NumberColumn(f"Change ({currency})", format="localized"),
+            "total": st.column_config.NumberColumn(f"Running total ({currency})", format="localized"),
+        },
+    )
+    sensitivity = pd.DataFrame(study["sensitivity"]).round({"ifrs9": 0, "basel": 0, "economic": 0})
+    st.dataframe(
+        sensitivity, hide_index=True, alt="How the three loss numbers change with each assumption",
+        column_config={
+            "label": st.column_config.TextColumn("Assumption"),
+            "ifrs9": st.column_config.NumberColumn(f"Provision ({currency})", format="localized"),
+            "basel": st.column_config.NumberColumn(f"Basel capital ({currency})", format="localized"),
+            "economic": st.column_config.NumberColumn(f"Economic capital ({currency})", format="localized"),
+        },
+    )
+    with st.expander("Method and limits"):
+        st.markdown(
+            f"Basel class: {study['basel_class']}. Both capital figures cover unexpected loss at "
+            f"{study['confidence']:.1%} confidence. Economic capital uses ρ = {study['rho']:.3f}."
+        )
+        st.markdown("\n".join(f"- {limit}" for limit in study["limits"]))

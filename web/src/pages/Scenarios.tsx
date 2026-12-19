@@ -8,6 +8,7 @@ import { Card, ErrorState, PageHead, Segmented, Skeleton, Slider, Stat } from ".
 import HousingStress from "../components/HousingStress";
 import CorrelatedLosses from "../components/CorrelatedLosses";
 import CorrelationEstimate from "../components/CorrelationEstimate";
+import LossMeasures from "../components/LossMeasures";
 
 interface StressSegment {
   segment: string;
@@ -162,6 +163,7 @@ function PortfolioScenarios({ downturn, baselineLgd }: { downturn: StressSetting
                 Applied assumptions · {data.assumptions.odds.toFixed(2)}× default odds · {percent(data.assumptions.lgd, 0)} loss given default · {data.assumptions.exposure.toFixed(2)}× exposure
               </p>
               <SegmentAttribution attribution={data.attribution} by={by} onChange={setBy} />
+              <LossMeasures settings={data.assumptions} />
               <CorrelatedLosses settings={data.assumptions} />
               <CorrelationEstimate />
               <Card title="How applicants move between risk bands" sub="Number of applicants in each band at baseline and under the scenario">

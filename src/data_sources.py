@@ -35,6 +35,7 @@ def synthetic_dataset(n_rows=5000, seed=42):
     spec={'numeric':NUMERIC_FEATURES,'categorical':CATEGORICAL_FEATURES,'exposure':'loan_amount',
           'currency':'USD','source':'Synthetic simulation','synthetic':True,'seed':seed,
           'target_horizon':'Unspecified simulated default outcome; not an annual PD',
+          'basel_class':'other',
           'exposure_assumption':'Original loan amount used as an exposure proxy'}
     return df,spec
 
@@ -53,6 +54,7 @@ def public_credit_dataset(raw):
     spec={'numeric':numeric,'categorical':categorical,'exposure':'exposure_proxy','currency':'TWD',
           'source':UCI_CITATION,'source_url':UCI_URL,'synthetic':False,
           'target_horizon':'Default payment next month (Taiwan, 2005 cohort)',
+          'basel_class':'qrre','months_past_due':'PAY_0','pd_months':1,
           'exposure_assumption':'max(September statement balance, 0); not observed default-time EAD',
           'split_limit':'Single cohort: no out-of-time validation claim'}
     validate_dataset(df,numeric+categorical,spec['exposure'])
@@ -131,6 +133,7 @@ def german_credit_dataset(raw_text: str):
     spec = {'numeric': GERMAN_NUMERIC, 'categorical': GERMAN_CATEGORICAL, 'exposure': 'credit_amount', 'currency': 'DEM',
             'source': GERMAN_CITATION, 'source_url': GERMAN_URL, 'synthetic': False,
             'target_horizon': "Good or bad credit risk as classified by the lender (Southern Germany, 1970s; 1994 Statlog release)",
+            'basel_class': 'other',
             'exposure_assumption': 'Requested credit amount used as an exposure proxy',
             'split_limit': 'Single historical cohort of 1,000 applicants: no out-of-time validation claim',
             'protected_fields': ['sex', 'age', 'foreign_worker']}

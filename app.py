@@ -179,7 +179,7 @@ with applicant:
     st.dataframe(sensitivity,hide_index=True,alt='Top model sensitivity changes for the selected held-out applicant',column_config=table_config(sensitivity))
     st.caption('PD change replaces one input with its training reference. Correlated inputs can make replacements unrealistic. This is model sensitivity, not a causal explanation or lending recommendation.')
 with scenarios:
-    render_portfolio_stress(df,spec['currency'])
+    render_portfolio_stress(df,spec['currency'],spec)
     st.divider()
     render_housing_stress()
 with research:
