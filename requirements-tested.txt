@@ -9,6 +9,6 @@ plotly==7.2.0
 python-dateutil==4.0.0
 requests==2.34.2
 pillow==13.0.0
-fastapi==0.165.1
+fastapi==0.168.1
 uvicorn==0.55.0
 httpx==0.28.1
