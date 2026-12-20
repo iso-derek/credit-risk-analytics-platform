@@ -7,4 +7,4 @@ python-dateutil
 requests>=2.31
 pillow>=13,<14
 fastapi>=0.165.1,<1
-uvicorn>=0.55.0
+uvicorn>=0.58.0
