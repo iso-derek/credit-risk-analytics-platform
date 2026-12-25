@@ -79,6 +79,17 @@ class ApiTests(unittest.TestCase):
         neutral = self.get("/api/scenario")["attribution"]["rows"]
         self.assertTrue(all(row["change"] == 0 and row["share_of_increases"] is None for row in neutral))
 
+    def test_loss_measures_start_from_the_scenario_expected_loss(self):
+        query = "odds=1.5&lgd=0.5&exposure=1"
+        stress = self.get(f"/api/scenario?{query}")
+        result = self.get(f"/api/loss-measures?{query}")
+        self.assertEqual([row["key"] for row in result["measures"]], ["ifrs9", "basel", "economic"])
+        self.assertAlmostEqual(result["provision_bridge"][0]["total"], stress["scenario"]["expected_loss"], places=4)
+        self.assertFalse(result["has_arrears"])  # the synthetic data has no days-past-due field
+        self.assertEqual(result["basel_class"], "other retail")
+        self.assertTrue(all(row["value"] > 0 for row in result["measures"]))
+        self.assertEqual(self.client.get("/api/loss-measures?lgd=2").status_code, 422)
+
     def test_correlated_losses_share_expected_loss_with_the_stress_scenario(self):
         query = "odds=1.5&lgd=0.5&exposure=1"
         stress = self.get(f"/api/scenario?{query}")

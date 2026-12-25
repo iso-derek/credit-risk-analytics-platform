@@ -29,6 +29,7 @@ from correlated_losses import (DEFAULT_RHO, DEFAULT_SIMULATIONS, MAX_SIMULATIONS
                                correlation_references)
 from correlation_estimate import correlation_study  # noqa: E402
 from data_sources import download_german_credit, download_public_credit, synthetic_dataset  # noqa: E402
+from loss_measures import loss_measures_study  # noqa: E402
 from housing_stress import MORTGAGE_INPUTS, housing_stress  # noqa: E402
 from modelling import applicant_sensitivity, model_feature_importance, score_band, train_credit_models  # noqa: E402
 from monitoring import feature_drift_table, score_drift_summary  # noqa: E402
@@ -297,6 +298,24 @@ def _correlated(dataset: str, odds: float, lgd: float, exposure: float, rho: flo
     pd_values, exposures = table.scenario_pd.to_numpy(), table.scenario_exposure.to_numpy()
     return {**correlated_loss_study(pd_values, lgd, exposures, rho, simulations),
             "references": correlation_references(pd_values, lgd, exposures)}
+
+
+@lru_cache(maxsize=32)
+def _loss_measures(dataset: str, odds: float, lgd: float, exposure: float) -> dict:
+    result = study(dataset)
+    scored = result["scored_data"]
+    return loss_measures_study(scored, loss_scenarios(scored, odds, lgd, exposure), lgd, result["spec"])
+
+
+@app.get("/api/loss-measures")
+def loss_measures(
+    dataset: Dataset = "synthetic",
+    odds: float = Query(1.0, gt=0, le=10),
+    lgd: float = Query(0.45, ge=0, le=1),
+    exposure: float = Query(1.0, ge=0, le=5),
+):
+    """IFRS 9 provision, Basel IRB capital and economic capital for the selected scenario's borrowers."""
+    return {**_loss_measures(dataset, odds, lgd, exposure), "assumptions": {"odds": odds, "lgd": lgd, "exposure": exposure}}
 
 
 @app.get("/api/correlation-estimate")

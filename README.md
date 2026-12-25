@@ -15,6 +15,7 @@ Credit Risk Studio estimates borrower default probabilities on real public credi
 | Expected loss | PD × LGD × EAD by applicant, risk band and segment, with concentration measures that reconcile to the total | `src/analytics.py`, [portfolio diagnostics](docs/PORTFOLIO_DIAGNOSTICS.md) |
 | Stress testing | Shifts in default odds, LGD and exposure, with the loss increase split by segment and by driver (PD vs LGD) | `src/research.py`, What-if scenarios page |
 | Correlated defaults | One-factor Gaussian (Vasicek) Monte Carlo comparing independent and correlated defaults on the same PDs, LGDs and exposures: mean, 99th percentile and the gap between them, checked against the closed-form Vasicek tail | `src/correlated_losses.py` |
+| Three loss numbers | IFRS 9 provision (stages from days past due, lifetime loss for stage 2, discounting), Basel IRB retail capital with its floors, and economic capital from the one-factor model, with step-by-step bridges between them | `src/loss_measures.py` |
 | Default correlation estimate | Maximum likelihood on the one-factor model with persistent credit conditions, a profile-likelihood interval, and sensitivity to the assumed loss given default | `src/correlation_estimate.py` |
 | Housing stress | Mortgage payment after a rate reset, and loan-to-value after a house-price fall | Housing stress panel |
 | Fairness check | Calibration, discrimination and threshold errors by group on the final test set, with bootstrap intervals and suppression of small groups. Protected characteristics are **never** model inputs. | [subgroup diagnostics](docs/SUBGROUP_DIAGNOSTICS.md) |
@@ -42,6 +43,7 @@ The correlation estimate uses the Federal Reserve Board's credit-card charge-off
 - **Model choice on the Taiwan data:** calibrated random forest, with test ROC AUC 0.777, Brier score 0.136 and log loss 0.432. Choosing on probability accuracy rather than ranking improved the Brier score by 0.0007 (95% interval 0.00002 to 0.0013): real but small. See [recorded results](docs/RESEARCH_RESULTS.md).
 - **Expected-loss accuracy:** the chosen model under-predicted the assumed loss by about 6%. That is the largest error of the four candidates, even though it has the best log loss. Better probability scores did not give the best currency-weighted loss estimate.
 - **Correlation matters more than the average:** under the illustrative downturn on the Taiwan test portfolio, the expected loss is NT$29.7M whether defaults are independent or correlated. The 99th-percentile loss is NT$32.3M if defaults are independent, and NT$41.7M at an asset correlation of ρ = 0.025. The tail gap above the mean is about 4.5 times larger.
+- **One portfolio, three loss numbers:** in the same downturn, the Taiwan portfolio needs an IFRS 9 provision of NT$32.8M (14.2% of exposure), Basel IRB capital of NT$20.5M (8.9%) and economic capital of NT$16.2M (7.0%). Most of the gap between the provision and expected loss comes from lifetime losses on loans one to two months late. Most of the gap between the two capital figures comes from Basel's higher correlation (0.04 against our 0.025). Every measure assumes the model's PDs are 12-month probabilities, which the data does not confirm. See [method and limits](docs/PORTFOLIO_DIAGNOSTICS.md#one-portfolio-three-loss-numbers).
 - **How correlated are defaults?** 41 years of U.S. credit-card charge-offs imply ρ ≈ 0.026, with a wide 95% interval of 0.014 to 0.100. Basel's 0.04 for credit cards lies inside it. Across that interval, the 99th-percentile loss runs from NT$38.2M to NT$55.0M. Two years drive much of the result: on a simpler estimate, leaving out 2009 and 2010 cuts ρ from 0.025 to 0.016. See [method and limits](docs/PORTFOLIO_DIAGNOSTICS.md#estimating-the-correlation).
 
 ## Run it
@@ -90,12 +92,7 @@ docs/     methods, assumptions, limits and recorded results
 
 ## Roadmap
 
-The next stage reconciles three loss views of the same portfolio:
-- IFRS 9 expected credit loss;
-- Basel IRB capital;
-- simulated economic capital.
-
-The cross-project roadmap and the record of which concepts have been learned and applied live in the [Fintech Research Lab hub](https://github.com/iso-derek/fintech-research-lab).
+Next: a reverse stress test (which default shock and correlation would use up a given capital buffer?) and framing the Taiwan data around its 2005 card-debt crisis. The cross-project roadmap and the record of which concepts have been learned and applied live in the [Fintech Research Lab hub](https://github.com/iso-derek/fintech-research-lab).
 
 ## Author
 

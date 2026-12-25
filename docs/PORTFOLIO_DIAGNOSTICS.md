@@ -96,3 +96,69 @@ A test checks the simulation against the closed-form Vasicek tail for a large po
 - Every change over time counts as correlation, including lending standards, bankruptcy law and pandemic support.
 - A normal factor makes 2009 and 2010 about 2.9-standard-deviation years, roughly 1 in 500. Real crises are probably more common or more severe than the model implies.
 - The series covers all U.S. banks and annual rates. A single bank, another country, or the one-month Taiwan default window may differ.
+
+## One portfolio, three loss numbers
+
+`src/loss_measures.py` measures the scenario's borrowers three ways. Each measure answers a different question:
+
+| Measure | Question | Covers |
+|---|---|---|
+| IFRS 9 provision | What should be set aside now? | Expected losses |
+| Basel IRB capital | What does the regulatory formula require? | Unexpected losses at 99.9% |
+| Economic capital | What does our own model say? | Unexpected losses at 99.9% |
+
+**Taiwan portfolio, illustrative downturn (×1.5 default odds, 50% LGD):**
+
+| Measure | Amount | Share of exposure |
+|---|---:|---:|
+| IFRS 9 provision | NT$32.8M | 14.2% |
+| Basel IRB capital | NT$20.5M | 8.9% |
+| Economic capital | NT$16.2M | 7.0% |
+
+### IFRS 9 provision
+
+- **Stages** come from the months past due in September 2005 (`PAY_0`):
+  - stage 1: on time or less than one month late;
+  - stage 2: one or two months late. IFRS 9 5.5.11 presumes a significant increase in credit risk beyond 30 days past due;
+  - stage 3: three or more months late. B5.5.37 presumes default no later than 90 days past due.
+- **Stage 1** gets 12 months of expected loss. **Stage 2** gets expected loss over a remaining life of three years, with a constant annual PD. **Stage 3** is treated as defaulted, so its loss is LGD × exposure.
+- Losses are discounted at 15% a year, with defaults falling mid-year (B5.5.44 requires the effective interest rate).
+- **Bridge from expected loss (NT$29.7M):** +NT$0.7M for loans counted as defaulted, +NT$5.6M for lifetime losses in stage 2, −NT$3.1M for discounting.
+- German Credit and the synthetic data have no arrears field, so all their loans are stage 1.
+
+### Basel IRB capital
+
+- Retail risk-weight functions (CRE31.15–31.16) at 99.9% confidence with no maturity adjustment. Taiwan cards use the qualifying revolving retail correlation of 0.04; German Credit and the synthetic loans use the other-retail formula.
+- Floors from CRE32.58: PD at least 0.1% (credit cards) or 0.05% (other retail), and unsecured LGD at least 50% (credit cards) or 30% (other retail).
+- Defaulted loans need max(0, LGD − best estimate of loss) (CRE31.3). With one fixed LGD, that is zero.
+- A test reproduces the published risk weights in CRE99 to within 0.01 percentage points.
+
+### Economic capital
+
+- The 99.9th percentile of the loss distribution minus its mean, under the one-factor model with our estimated ρ = 0.025.
+- For a given state of the economy, defaults are independent, so the total loss is close to normal. Averaging over states of the economy gives the quantile without simulation noise. A test matches it to Monte Carlo within 3%; on the Taiwan downturn, a 50,000-period simulation gave NT$16.30M against NT$16.17M.
+- **Bridge from Basel (NT$20.5M):** the floors do not bind at 50% LGD; Basel's higher correlation adds NT$4.7M; the portfolio's finite size (individual luck) takes back NT$0.4M.
+
+### What moves the numbers
+
+| Assumption | Provision | Basel capital | Economic capital |
+|---|---:|---:|---:|
+| As shown above | NT$32.8M | NT$20.5M | NT$16.2M |
+| Remaining life of 1 year for late loans | NT$28.5M | NT$20.5M | NT$16.2M |
+| Remaining life of 5 years for late loans | NT$33.3M | NT$20.5M | NT$16.2M |
+| Stage 2 from 2 months late, not 1 | NT$30.9M | NT$20.5M | NT$16.2M |
+| Discount rate 5%, not 15% | NT$34.8M | NT$20.5M | NT$16.2M |
+| Correlation at the low end of our interval (0.014) | NT$32.8M | NT$20.5M | NT$12.0M |
+| Correlation at the high end of our interval (0.100) | NT$32.8M | NT$20.5M | NT$34.9M |
+| One-month default risk repeated for 12 months | NT$93.5M | NT$10.0M | NT$8.8M |
+
+The last row matters most. The Taiwan label is default in the next month, but every measure needs a 12-month PD. Treating the model's PD as a 12-month PD is the generous end. Repeating the one-month risk every month is the other extreme: provisions nearly triple, while capital falls because most defaults become near-certain, and so expected rather than unexpected.
+
+**Limits:**
+- The 12-month PD horizon is assumed, as described above.
+- The stage 2 remaining life and the discount rate are illustrative.
+- Staging uses arrears only. IFRS 9 also compares current credit risk with credit risk at origination, and requires forward-looking scenarios.
+- Exposure is the statement balance. Real EAD includes part of the undrawn limit, and it does not amortise here.
+- LGD is fixed, so recoveries do not fall in a crisis.
+- This is a teaching comparison, not a regulatory or accounting calculation.
+
