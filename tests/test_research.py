@@ -164,6 +164,15 @@ class AppTests(unittest.TestCase):
         self.assertEqual(measures.label.tolist(), ["IFRS 9 provision", "Basel IRB capital", "Economic capital"])
         self.assertTrue((measures.value > 0).all())
 
+    def test_reverse_stress_in_streamlit(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run(timeout=120)
+        self.assertFalse(app.exception)
+        table = next(item.value for item in app.dataframe if "use up the buffer at each correlation" in item.proto.alt)
+        self.assertEqual(len(table), 4)
+        self.assertTrue(table.severity.dropna().is_monotonic_decreasing)
+
     def test_correlated_losses_widen_the_tail_in_streamlit(self):
         from streamlit.testing.v1 import AppTest
 

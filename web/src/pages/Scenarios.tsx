@@ -9,6 +9,7 @@ import HousingStress from "../components/HousingStress";
 import CorrelatedLosses from "../components/CorrelatedLosses";
 import CorrelationEstimate from "../components/CorrelationEstimate";
 import LossMeasures from "../components/LossMeasures";
+import ReverseStress from "../components/ReverseStress";
 
 interface StressSegment {
   segment: string;
@@ -164,6 +165,7 @@ function PortfolioScenarios({ downturn, baselineLgd }: { downturn: StressSetting
               </p>
               <SegmentAttribution attribution={data.attribution} by={by} onChange={setBy} />
               <LossMeasures settings={data.assumptions} />
+              <ReverseStress lgd={data.assumptions.lgd} />
               <CorrelatedLosses settings={data.assumptions} />
               <CorrelationEstimate />
               <Card title="How applicants move between risk bands" sub="Number of applicants in each band at baseline and under the scenario">
