@@ -6,6 +6,7 @@ import streamlit as st
 from correlated_losses import DEFAULT_RHO, correlated_loss_study, correlation_references
 from correlation_estimate import correlation_study
 from loss_measures import loss_measures_study
+from reverse_stress import reverse_stress_study
 
 from analytics import portfolio_segment_fields
 from research import (
@@ -80,6 +81,7 @@ def render_portfolio_stress(scored: pd.DataFrame, currency: str, spec: dict | No
     st.download_button("Download scenario", scenario.to_csv(index=False), "credit_scenario.csv", "text/csv")
     if spec is not None:
         render_loss_measures(scored, scenario, lgd, spec, currency)
+        render_reverse_stress(scored, spec, lgd, currency)
     render_correlated_losses(scenario, lgd, currency)
 
 
@@ -210,3 +212,51 @@ def render_loss_measures(scored: pd.DataFrame, scenario: pd.DataFrame, lgd: floa
             f"{study['confidence']:.1%} confidence. Economic capital uses ρ = {study['rho']:.3f}."
         )
         st.markdown("\n".join(f"- {limit}" for limit in study["limits"]))
+
+
+@st.cache_data(show_spinner="Working back from the buffer…")
+def _reverse_stress(_scored, spec, lgd, key):
+    return reverse_stress_study(_scored, spec, lgd)
+
+
+def render_reverse_stress(scored: pd.DataFrame, spec: dict, lgd: float, currency: str) -> None:
+    study = _reverse_stress(scored, spec, lgd, (len(scored), float(scored.probability_default.sum())))
+    held = study["buffer"]
+    st.subheader("Reverse stress test: what would use up the buffer?")
+    st.markdown(
+        f"Buffer: IFRS 9 provision {currency} {held['provision']:,.0f} plus Basel capital {currency} {held['capital']:,.0f} "
+        f"= **{currency} {held['total']:,.0f}**, measured before any stress."
+    )
+    if study["breaking_odds"] is None:
+        st.markdown(f"At {lgd:.0%} loss given default, even certain default on every loan would not use up the buffer.")
+    else:
+        st.markdown(
+            f"At {lgd:.0%} loss given default, one year's expected loss uses up the buffer when default odds rise "
+            f"**×{study['breaking_odds']:.2f}** (mean default probability {study['baseline_mean_pd']:.1%} → "
+            f"{study['breaking_mean_pd']:.1%})."
+        )
+    rows = pd.DataFrame(study["correlations"])
+    rows["return_period"] = [
+        "Never in this model" if row.return_period_years is None or pd.isna(row.return_period_years)
+        else "More than 1,000,000" if row.beyond_max else f"{row.return_period_years:,.0f}"
+        for row in rows.itertuples()
+    ]
+    rows = rows[["label", "rho", "severity", "return_period", "worst_year_breaks"]].round({"severity": 2})
+    worst = study["worst_year"]
+    st.dataframe(
+        rows, hide_index=True, alt="How bad a year must be to use up the buffer at each correlation",
+        column_config={
+            "label": st.column_config.TextColumn("Correlation"), "rho": st.column_config.NumberColumn("ρ", format="%.3f"),
+            "severity": st.column_config.NumberColumn("Breaking year (SD below average)", format="%.2f"),
+            "return_period": st.column_config.TextColumn("About once every … years"),
+            "worst_year_breaks": st.column_config.CheckboxColumn(f"Would a year like {worst['year']} break it?"),
+        },
+    )
+    st.caption(
+        f"For comparison, {worst['year']} was the worst year in U.S. card charge-offs since 1985, about "
+        f"{worst['severity']:.1f} standard deviations below average on our estimate."
+    )
+    with st.expander("Method and limits"):
+        st.markdown(study["method"])
+        st.markdown("\n".join(f"- {limit}" for limit in study["limits"]))
+

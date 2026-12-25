@@ -162,3 +162,35 @@ The last row matters most. The Taiwan label is default in the next month, but ev
 - LGD is fixed, so recoveries do not fall in a crisis.
 - This is a teaching comparison, not a regulatory or accounting calculation.
 
+## Reverse stress test
+
+A normal stress test asks "what happens in this scenario?". A reverse stress test asks "what scenario would break us?". `src/reverse_stress.py` works backwards from the **buffer**: the IFRS 9 provision plus Basel IRB capital, both measured before any stress.
+
+**Two answers:**
+1. **Default shock:** the multiplier on every borrower's default odds at which one year's expected loss equals the buffer. It uses the same odds shift as the stress sliders, so moving the slider to it reproduces the buffer (a test checks this through the API).
+2. **Breaking year:** in the one-factor model, the state of the shared economic factor at which the large-portfolio loss equals the buffer. It is measured in standard deviations below average, and its probability gives a return period. The answer is given for each correlation, because the correlation decides how many borrowers a bad year hits at once.
+
+A test anchors the method: at Basel's own correlation, expected loss plus Basel capital breaks in exactly a 1-in-1,000-year year, because that is how the Basel formula is built.
+
+**Taiwan portfolio, 50% loss given default:**
+- Buffer: NT$25.1M provision + NT$18.3M Basel capital = NT$43.4M.
+- Default shock that uses it up: ×3.12 default odds (mean PD 21.7% → 40.7%).
+
+| Correlation | ρ | Breaking year | About once every | A year like 2009? |
+|---|---:|---:|---:|---|
+| Low end of our interval | 0.014 | 5.46 SD | more than 1,000,000 years | Survives |
+| Our estimate | 0.026 | 4.05 SD | 39,000 years | Survives |
+| Basel's credit-card correlation | 0.040 | 3.25 SD | 1,700 years | Survives |
+| High end of our interval | 0.100 | 2.09 SD | 54 years | Breaks it |
+
+2009 was the worst year in U.S. card charge-offs since 1985, about 2.9 standard deviations below average on our estimate.
+
+**What it shows:** the size of the shock is clear, but how likely it is is not. Across the plausible range of correlations, the answer moves from "once in 54 years" to "more than once in a million". Any claim about how safe the buffer is rests on the correlation, which 41 years of data pin down only loosely.
+
+**Limits:**
+- Exposure and loss given default stay fixed, and no income or new lending offsets losses.
+- The large-portfolio formula leaves out individual borrowers' luck, which makes breaking slightly more likely.
+- A bell-curve factor makes extreme years rare. The correlation estimate found 2009–10 more extreme than that model expects, so the return periods are probably too long.
+- The 12-month PD assumption from the three-loss-number comparison applies here too.
+- The 2009 comparison uses U.S. card data for every dataset, including German Credit.
+

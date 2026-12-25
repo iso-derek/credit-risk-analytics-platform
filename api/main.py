@@ -30,6 +30,7 @@ from correlated_losses import (DEFAULT_RHO, DEFAULT_SIMULATIONS, MAX_SIMULATIONS
 from correlation_estimate import correlation_study  # noqa: E402
 from data_sources import download_german_credit, download_public_credit, synthetic_dataset  # noqa: E402
 from loss_measures import loss_measures_study  # noqa: E402
+from reverse_stress import reverse_stress_study  # noqa: E402
 from housing_stress import MORTGAGE_INPUTS, housing_stress  # noqa: E402
 from modelling import applicant_sensitivity, model_feature_importance, score_band, train_credit_models  # noqa: E402
 from monitoring import feature_drift_table, score_drift_summary  # noqa: E402
@@ -316,6 +317,18 @@ def loss_measures(
 ):
     """IFRS 9 provision, Basel IRB capital and economic capital for the selected scenario's borrowers."""
     return {**_loss_measures(dataset, odds, lgd, exposure), "assumptions": {"odds": odds, "lgd": lgd, "exposure": exposure}}
+
+
+@lru_cache(maxsize=32)
+def _reverse_stress(dataset: str, lgd: float) -> dict:
+    result = study(dataset)
+    return reverse_stress_study(result["scored_data"], result["spec"], lgd)
+
+
+@app.get("/api/reverse-stress")
+def reverse_stress(dataset: Dataset = "synthetic", lgd: float = Query(0.5, gt=0, le=1)):
+    """Default shock and state of the economy that would use up the baseline provision plus Basel capital."""
+    return _reverse_stress(dataset, lgd)
 
 
 @app.get("/api/correlation-estimate")

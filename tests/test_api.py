@@ -90,6 +90,15 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(all(row["value"] > 0 for row in result["measures"]))
         self.assertEqual(self.client.get("/api/loss-measures?lgd=2").status_code, 422)
 
+    def test_reverse_stress_breaking_odds_match_the_scenario_endpoint(self):
+        result = self.get("/api/reverse-stress?lgd=0.5")
+        self.assertAlmostEqual(result["buffer"]["total"], result["buffer"]["provision"] + result["buffer"]["capital"])
+        odds = result["breaking_odds"]
+        stressed = self.get(f"/api/scenario?odds={odds}&lgd=0.5&exposure=1")
+        self.assertAlmostEqual(stressed["scenario"]["expected_loss"], result["buffer"]["total"], delta=1e-6 * result["buffer"]["total"])
+        self.assertEqual(len(result["correlations"]), 4)
+        self.assertEqual(self.client.get("/api/reverse-stress?lgd=0").status_code, 422)
+
     def test_correlated_losses_share_expected_loss_with_the_stress_scenario(self):
         query = "odds=1.5&lgd=0.5&exposure=1"
         stress = self.get(f"/api/scenario?{query}")
