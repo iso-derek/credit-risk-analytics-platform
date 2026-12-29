@@ -95,7 +95,7 @@ export default function ReverseStress({ lgd }: { lgd: number }) {
                 <Tooltip labelFormatter={value => `ρ = ${Number(value).toFixed(3)}`}
                   formatter={value => [`about once every ${integer(Math.round(Number(value)))} years`, "Buffer used up"]} />
                 <ReferenceLine x={data.default_rho} stroke="var(--brand)" strokeDasharray="4 4" />
-                <Line dataKey="return_period_years" stroke="var(--text)" dot={false} strokeWidth={2} isAnimationActive={false} />
+                <Line dataKey="return_period_years" stroke="var(--ink)" dot={false} strokeWidth={2} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
