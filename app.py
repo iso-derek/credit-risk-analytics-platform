@@ -33,6 +33,8 @@ except (ValueError,OSError,RuntimeError) as exc:
 spec,df=result['spec'],result['scored_data']
 if spec['synthetic']: st.warning('Synthetic data: results demonstrate the experiment, not real lending performance.')
 st.caption(f"{spec['source']} · {spec['target_horizon']}")
+if spec.get('period_context'):
+    st.info(f"**When this data comes from.** {spec['period_context']} {spec['period_implication']} [Source for the 2005–06 boom and bust: BIS (2007)]({spec['context_source_url']})")
 st.info(f"Loss assumption: {spec['exposure_assumption']}; LGD is assumed at 45%. Amounts are {spec['currency']}. These are not observed recovery losses.")
 with st.container(horizontal=True):
     st.metric('Untouched test applicants',f'{len(df):,}',border=True)

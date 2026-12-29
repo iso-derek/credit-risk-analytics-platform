@@ -32,6 +32,7 @@ export interface Meta {
   test_applicants: number;
   fields: Field[];
   bands: Band[];
+  period: { context: string; implication: string; source: string; source_url: string } | null;
 }
 
 const cache = new Map<string, unknown>();

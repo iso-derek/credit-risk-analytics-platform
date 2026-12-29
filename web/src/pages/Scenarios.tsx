@@ -4,7 +4,7 @@ import { Download } from "lucide-react";
 import { apiUrl, useApi, type Band, type StressSettings } from "../api";
 import { useDataset } from "../context";
 import { integer, money, percent } from "../format";
-import { Card, ErrorState, PageHead, Segmented, Skeleton, Slider, Stat } from "../components/ui";
+import { Card, ErrorState, Notice, PageHead, Segmented, Skeleton, Slider, Stat } from "../components/ui";
 import HousingStress from "../components/HousingStress";
 import CorrelatedLosses from "../components/CorrelatedLosses";
 import CorrelationEstimate from "../components/CorrelationEstimate";
@@ -96,6 +96,12 @@ export default function Scenarios() {
     <>
       <PageHead title="What-if scenarios" />
       <div className="stack">
+        {meta?.period && (
+          <Notice>
+            <strong>Stressing a stressed period.</strong> {meta.period.implication}{" "}
+            <a href={meta.period.source_url} target="_blank" rel="noreferrer">Source for the 2005–06 boom and bust: BIS (2007)</a>
+          </Notice>
+        )}
         <section className="stack" aria-label="Portfolio stress testing">
           <h2>Portfolio stress testing</h2>
           {metaError ? <ErrorState message={metaError} /> : meta ? (

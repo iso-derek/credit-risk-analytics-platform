@@ -1,6 +1,8 @@
 """Contract tests for the JSON API behind the React web app (synthetic data only)."""
 import unittest
 
+import pandas as pd
+
 from fastapi.testclient import TestClient
 
 from api.main import app
@@ -78,6 +80,20 @@ class ApiTests(unittest.TestCase):
 
         neutral = self.get("/api/scenario")["attribution"]["rows"]
         self.assertTrue(all(row["change"] == 0 and row["share_of_increases"] is None for row in neutral))
+
+    def test_only_the_taiwan_data_carries_period_context(self):
+        import numpy as np
+        from data_sources import public_credit_dataset  # noqa: E402
+
+        self.assertIsNone(self.get("/api/meta")["period"])  # synthetic data has no historical period
+        rng = np.random.default_rng(0)
+        raw = pd.DataFrame({f"X{i}": rng.integers(0, 3, 300) for i in range(1, 24)})
+        raw.insert(0, "ID", range(1, 301))
+        raw["Y"] = np.r_[np.ones(60, int), np.zeros(240, int)]
+        _, spec = public_credit_dataset(raw)
+        self.assertIn("April to September 2005", spec["period_context"])
+        self.assertIn("CRE36.82", spec["period_implication"])
+        self.assertTrue(spec["context_source_url"].startswith("https://www.bis.org/"))
 
     def test_loss_measures_start_from_the_scenario_expected_loss(self):
         query = "odds=1.5&lgd=0.5&exposure=1"

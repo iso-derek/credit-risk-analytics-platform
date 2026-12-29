@@ -199,6 +199,8 @@ def loss_measures_study(scored: pd.DataFrame, scenario: pd.DataFrame, lgd: float
         "exposure estimate that includes undrawn limits.",
         "Loss given default is fixed, so neither capital figure allows for recoveries falling in a crisis.",
     ]
+    if spec.get("period_implication"):
+        limits.insert(0, spec["period_implication"])
     return {
         "measures": [{"key": key, "label": label, "question": question, "value": totals[key],
                       "share_of_exposure": totals[key] / e.sum() if e.sum() else 0.0} for key, label, question in MEASURES],
