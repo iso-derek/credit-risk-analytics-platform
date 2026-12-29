@@ -87,7 +87,7 @@ export default function CorrelatedLosses({ settings }: { settings: StressSetting
                     <Area key={key} dataKey={key} name={label} type="stepAfter" stroke={color} fill={color}
                       fillOpacity={key === "correlated" ? 0.35 : 0.25} strokeWidth={2} isAnimationActive={false} />
                   ))}
-                  <ReferenceLine x={data.expected_loss} stroke="var(--text)" strokeDasharray="4 4" />
+                  <ReferenceLine x={data.expected_loss} stroke="var(--ink)" strokeDasharray="4 4" />
                   <ReferenceLine x={data.correlated.p99} stroke="var(--brand)" strokeDasharray="1 3" strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
