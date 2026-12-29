@@ -116,6 +116,9 @@ def meta(dataset: Dataset = "synthetic"):
         "exposure_assumption": spec["exposure_assumption"],
         "lgd": float(result["scored_data"].lgd.iloc[0]),
         "illustrative_downturn": ILLUSTRATIVE_DOWNTURN,
+        "period": {"context": spec["period_context"], "implication": spec["period_implication"],
+                   "source": spec["context_source"], "source_url": spec["context_source_url"]}
+                  if spec.get("period_context") else None,
         "model": result["best_model_name"],
         "test_applicants": int(len(result["scored_data"])),
         "fields": [describe(name) for name in features],

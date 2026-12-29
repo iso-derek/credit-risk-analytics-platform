@@ -53,6 +53,14 @@ export default function Overview() {
         How likely each applicant is to default, and how much money that could cost — measured on {integer(kpis.applicants)} applicants
         the model never saw while learning.
       </PageHead>
+      {meta.period && (
+        <div style={{ marginBottom: 16 }}>
+          <Notice>
+            <strong>When this data comes from.</strong> {meta.period.context} {meta.period.implication}{" "}
+            <a href={meta.period.source_url} target="_blank" rel="noreferrer">Source for the 2005–06 boom and bust: BIS (2007)</a>
+          </Notice>
+        </div>
+      )}
       {meta.synthetic && (
         <div style={{ marginBottom: 16 }}>
           <Notice tone="warn">This is simulated demo data. It shows how the analysis works, not real lending results.</Notice>

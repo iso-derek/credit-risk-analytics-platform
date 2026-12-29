@@ -17,6 +17,12 @@ establish current, geographic or product transfer. Statement balance is used as 
 exposure proxy and LGD is assumed, so expected loss is illustrative rather than an
 observed recovery estimate.
 
+The Taiwan cohort covers April to September 2005, the height of Taiwan's card-lending
+boom before the 2006 bust (Kang and Ma, BIS Quarterly Review, June 2007). Its default
+rates describe one stressed moment, not a full credit cycle, so they should not be
+read as long-run PDs. Basel requires at least five years of data with a mix of good
+and bad years for retail PDs (CRE36.82).
+
 ## Model development
 
 Applicants are divided into disjoint training, calibration, validation-selection and

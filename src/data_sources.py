@@ -9,6 +9,19 @@ from preprocessing import NUMERIC_FEATURES, CATEGORICAL_FEATURES, engineer_featu
 
 UCI_URL = 'https://archive.ics.uci.edu/static/public/350/data.csv'
 UCI_CITATION = 'Yeh, I. (2009). Default of Credit Card Clients. UCI. DOI:10.24432/C55S3H (CC BY 4.0).'
+BIS_CARD_DISTRESS = 'Kang, T. S. and Ma, G. (2007). Recent episodes of credit card distress in Asia. BIS Quarterly Review, June 2007, 55-68.'
+BIS_CARD_DISTRESS_URL = 'https://www.bis.org/publications/recent-episodes-credit-card-distress-asia_1.pdf'
+UCI_PERIOD_CONTEXT = (
+    'The data covers April to September 2005, with default measured the month after. That was the height of Taiwan\'s '
+    'card-lending boom: card and cash-card debt reached 9% of GDP in 2005, up from 5% in 2002, and the market turned to '
+    'bust in 2006, when card balances then fell by 30% over two years. Default rates here describe one moment just before '
+    'a crisis, not a full credit cycle.'
+)
+UCI_PERIOD_IMPLICATION = (
+    'Basel asks for retail PDs to rest on at least five years of data with a mix of good and bad years (CRE36.82). '
+    'These PDs come from six months just before a bust, so they are closer to stressed PDs than long-run ones, and '
+    'a downturn applied on top may partly count the same stress twice.'
+)
 UCI_NAMES = ['LIMIT_BAL','SEX','EDUCATION','MARRIAGE','AGE','PAY_0','PAY_2','PAY_3','PAY_4','PAY_5','PAY_6'] + [f'BILL_AMT{i}' for i in range(1,7)] + [f'PAY_AMT{i}' for i in range(1,7)]
 MAX_DOWNLOAD_BYTES = 15_000_000
 
@@ -55,6 +68,8 @@ def public_credit_dataset(raw):
           'source':UCI_CITATION,'source_url':UCI_URL,'synthetic':False,
           'target_horizon':'Default payment next month (Taiwan, 2005 cohort)',
           'basel_class':'qrre','months_past_due':'PAY_0','pd_months':1,
+          'period_context':UCI_PERIOD_CONTEXT,'period_implication':UCI_PERIOD_IMPLICATION,
+          'context_source':BIS_CARD_DISTRESS,'context_source_url':BIS_CARD_DISTRESS_URL,
           'exposure_assumption':'max(September statement balance, 0); not observed default-time EAD',
           'split_limit':'Single cohort: no out-of-time validation claim'}
     validate_dataset(df,numeric+categorical,spec['exposure'])

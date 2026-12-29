@@ -39,6 +39,11 @@ The correlation estimate uses the Federal Reserve Board's credit-card charge-off
 - Statement balance stands in for exposure at default.
 - The Taiwan data covers one cohort from one period, so how well the results transfer to other periods or markets is not established.
 
+**When the Taiwan data comes from.** It covers April to September 2005, with default measured the month after. That was the height of Taiwan's card-lending boom. Card and cash-card debt reached 9% of GDP in 2005, up from 5% in 2002, and the market turned to bust in 2006; card balances then fell by 30% over two years ([Kang & Ma (2007), BIS Quarterly Review](https://www.bis.org/publications/recent-episodes-credit-card-distress-asia_1.pdf)). This changes how the results should be read:
+- the default rates describe one moment just before a crisis, not a full credit cycle;
+- Basel asks for retail PDs to rest on at least five years of data with a mix of good and bad years (CRE36.82), so these PDs are closer to stressed PDs than long-run ones;
+- the illustrative downturn applied on top may partly count the same stress twice.
+
 ## Results so far
 
 - **Model choice on the Taiwan data:** calibrated random forest, with test ROC AUC 0.777, Brier score 0.136 and log loss 0.432. Choosing on probability accuracy rather than ranking improved the Brier score by 0.0007 (95% interval 0.00002 to 0.0013): real but small. See [recorded results](docs/RESEARCH_RESULTS.md).
